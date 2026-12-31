@@ -89,9 +89,12 @@ class _PlayerVitalsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hpRatio = hud.maxHp > 0 ? (hud.hp / hud.maxHp).clamp(0.0, 1.0) : 0.0;
-    final shieldRatio =
-        hud.maxHp > 0 ? (hud.shield / hud.maxHp).clamp(0.0, 0.5) : 0.0;
+    final safeMaxHp = hud.maxHp > 0 ? hud.maxHp : 1;
+    final totalPool = (hud.hp + hud.shield) > safeMaxHp
+        ? (hud.hp + hud.shield)
+        : safeMaxHp;
+    final hpRatio = (hud.hp / totalPool).clamp(0.0, 1.0);
+    final combinedRatio = ((hud.hp + hud.shield) / totalPool).clamp(0.0, 1.0);
     final furyRatio = (hud.furyGauge / 100.0).clamp(0.0, 1.0);
     final furyFull = hud.furyGauge >= 100.0;
 
@@ -139,6 +142,8 @@ class _PlayerVitalsPanel extends StatelessWidget {
             alignment: Alignment.centerLeft,
             children: [
               Container(
+                key: const Key('hud_hp_track'),
+                width: double.infinity,
                 height: 14,
                 decoration: BoxDecoration(
                   color: const Color(0xFF0A0D14),
@@ -150,21 +155,33 @@ class _PlayerVitalsPanel extends StatelessWidget {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(3),
-                  child: Row(
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      Flexible(
-                        flex: (hpRatio * 1000).round().clamp(0, 1000),
-                        child: Container(color: GameConstants.taegeukCrimson),
-                      ),
-                      if (shieldRatio > 0)
-                        Flexible(
-                          flex: (shieldRatio * 1000).round().clamp(0, 500),
-                          child: Container(color: const Color(0xFF4C96FF)),
+                      if (hud.shield > 0 && combinedRatio > 0.0)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: FractionallySizedBox(
+                            widthFactor: combinedRatio,
+                            heightFactor: 1.0,
+                            child: Container(
+                              key: const Key('hud_shield_fill'),
+                              color: const Color(0xFF4C96FF),
+                            ),
+                          ),
                         ),
-                      Flexible(
-                        flex: ((1.0 - hpRatio) * 1000).round().clamp(0, 1000),
-                        child: const SizedBox.expand(),
-                      ),
+                      if (hpRatio > 0.0)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: FractionallySizedBox(
+                            widthFactor: hpRatio,
+                            heightFactor: 1.0,
+                            child: Container(
+                              key: const Key('hud_hp_fill'),
+                              color: GameConstants.taegeukCrimson,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),

@@ -66,6 +66,12 @@ class _ControlsOverlayState extends State<ControlsOverlay>
   @override
   void didUpdateWidget(covariant ControlsOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.hud.furyGauge < 100.0 && _furyPointerId != null) {
+      _furyPointerId = null;
+    }
+    if (widget.hud.interactPrompt == null && _interactPointerId != null) {
+      _interactPointerId = null;
+    }
     if ((oldWidget.hud.furyGauge >= 100.0) !=
         (widget.hud.furyGauge >= 100.0)) {
       _syncFuryPulse();

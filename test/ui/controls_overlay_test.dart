@@ -322,5 +322,121 @@ void main() {
         await stick.up();
       },
     );
+
+    testWidgets(
+      'conditional Fúria and Interagir clear stuck pointer IDs if unmounted while pressed',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 360));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final game = await _createSpyGame();
+        final baseMeta = MetaProgress.initial();
+
+        HudSnapshot makeHud({
+          required double furyGauge,
+          required String? interactPrompt,
+        }) {
+          return HudSnapshot(
+            inDojang: true,
+            hasSavedRun: false,
+            hp: 100,
+            maxHp: 100,
+            shield: 0,
+            revivesLeft: 0,
+            dashCharges: 1,
+            maxDashCharges: 1,
+            dashRechargeProgress: 0.0,
+            kiCharges: 2,
+            maxKiCharges: 2,
+            kiRechargeProgress: 0.0,
+            specialCooldown: 0.0,
+            specialCooldownDuration: 2.2,
+            furyGauge: furyGauge,
+            isCounterReady: false,
+            roomIndex: 0,
+            totalRooms: 9,
+            actNumber: 0,
+            biome: HudSnapshot.initial(baseMeta).biome,
+            roomType: HudSnapshot.initial(baseMeta).roomType,
+            roomCleared: true,
+            won: 0,
+            pendingInsignias: 0,
+            totalInsignias: 0,
+            beltRank: BeltRank.white,
+            totalUpgradeRanks: 0,
+            interactPrompt: interactPrompt,
+            interactZone: interactPrompt != null ? DojangZone.altar : null,
+            meta: baseMeta,
+            elapsedSeconds: 0.0,
+            enemiesRemaining: 0,
+            isPaused: false,
+            sfxEnabled: true,
+            musicEnabled: true,
+            hapticsEnabled: true,
+          );
+        }
+
+        // Mount with both buttons visible.
+        await tester.pumpWidget(
+          _wrapControls(
+            game: game,
+            hud: makeHud(furyGauge: 100.0, interactPrompt: 'Abrir Altar'),
+          ),
+        );
+        await tester.pump();
+
+        // Press both without sending pointer up (simulating instant unmount on press).
+        final furyA = await tester.startGesture(
+          tester.getCenter(find.byKey(const Key('btn_fury'))),
+          pointer: 30,
+        );
+        final interactA = await tester.startGesture(
+          tester.getCenter(find.byKey(const Key('btn_interact'))),
+          pointer: 31,
+        );
+        await tester.pump();
+        expect(game.furyPressedCount, 1);
+        expect(game.interactPressedCount, 1);
+
+        // Drop furyGauge to 0 and clear interactPrompt -> unmounts both widgets.
+        await tester.pumpWidget(
+          _wrapControls(
+            game: game,
+            hud: makeHud(furyGauge: 0.0, interactPrompt: null),
+          ),
+        );
+        await tester.pump();
+        expect(find.byKey(const Key('btn_fury')), findsNothing);
+        expect(find.byKey(const Key('btn_interact')), findsNothing);
+
+        // Re-enable both buttons and tap with fresh pointers B.
+        await tester.pumpWidget(
+          _wrapControls(
+            game: game,
+            hud: makeHud(furyGauge: 100.0, interactPrompt: 'Abrir Altar'),
+          ),
+        );
+        await tester.pump();
+
+        final furyB = await tester.startGesture(
+          tester.getCenter(find.byKey(const Key('btn_fury'))),
+          pointer: 32,
+        );
+        await furyB.up();
+        final interactB = await tester.startGesture(
+          tester.getCenter(find.byKey(const Key('btn_interact'))),
+          pointer: 33,
+        );
+        await interactB.up();
+        await tester.pump();
+
+        expect(game.furyPressedCount, 2);
+        expect(game.interactPressedCount, 2);
+
+        // Release stale pointers cleanly.
+        await furyA.up();
+        await interactA.up();
+      },
+    );
   });
 }

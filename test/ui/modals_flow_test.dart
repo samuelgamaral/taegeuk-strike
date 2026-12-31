@@ -278,6 +278,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Pausa'), findsOneWidget);
         expect(find.text('Maré Gélida'), findsOneWidget);
+        expect(find.text('LIG.'), findsNWidgets(2));
+        expect(find.text('DESL.'), findsOneWidget);
+        expect(find.text('ON'), findsNothing);
+        expect(find.text('OFF'), findsNothing);
         await tester.tap(find.byKey(const Key('toggle_sfx')));
         expect(lastSfx, isFalse);
 
@@ -385,6 +389,128 @@ void main() {
         expect(find.text('CONTRA!'), findsOneWidget);
         await tester.tap(find.byKey(const Key('btn_pause')));
         expect(paused, isTrue);
+      },
+    );
+
+    testWidgets(
+      'HudOverlay HP/Shield bar handles full HP, zero HP, and shielded scaling cleanly',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 360));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final meta = MetaProgress.initial();
+
+        HudSnapshot makeHud({
+          required int hp,
+          required int maxHp,
+          required int shield,
+        }) {
+          return HudSnapshot(
+            inDojang: false,
+            hasSavedRun: false,
+            hp: hp,
+            maxHp: maxHp,
+            shield: shield,
+            revivesLeft: 0,
+            dashCharges: 1,
+            maxDashCharges: 1,
+            dashRechargeProgress: 0.0,
+            kiCharges: 2,
+            maxKiCharges: 2,
+            kiRechargeProgress: 0.0,
+            specialCooldown: 0.0,
+            specialCooldownDuration: 2.2,
+            furyGauge: 0.0,
+            isCounterReady: false,
+            roomIndex: 1,
+            totalRooms: 9,
+            actNumber: 1,
+            biome: Biome.hanokCourtyard,
+            roomType: RoomType.combat,
+            roomCleared: false,
+            won: 0,
+            pendingInsignias: 0,
+            totalInsignias: 0,
+            beltRank: BeltRank.white,
+            totalUpgradeRanks: 0,
+            meta: meta,
+            elapsedSeconds: 0.0,
+            enemiesRemaining: 3,
+            isPaused: false,
+            sfxEnabled: true,
+            musicEnabled: true,
+            hapticsEnabled: true,
+          );
+        }
+
+        // 1) Full HP (100/100, shield 0): must not throw Flexible(flex: 0) error and must fill full track.
+        await tester.pumpWidget(
+          _wrapApp(
+            HudOverlay(
+              hud: makeHud(hp: 100, maxHp: 100, shield: 0),
+              onPause: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final fullTrackW =
+            tester.getSize(find.byKey(const Key('hud_hp_track'))).width - 2.0;
+        expect(
+          tester.getSize(find.byKey(const Key('hud_hp_fill'))).width,
+          closeTo(fullTrackW, 0.5),
+        );
+        expect(find.byKey(const Key('hud_shield_fill')), findsNothing);
+
+        // 2) Zero HP (0/100, shield 0): empty bar cleanly with zero errors.
+        await tester.pumpWidget(
+          _wrapApp(
+            HudOverlay(
+              hud: makeHud(hp: 0, maxHp: 100, shield: 0),
+              onPause: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('hud_hp_fill')), findsNothing);
+        expect(find.byKey(const Key('hud_shield_fill')), findsNothing);
+
+        // 3) Half HP + equal Shield (50/100, shield 50): HP=50%, combined=100%.
+        await tester.pumpWidget(
+          _wrapApp(
+            HudOverlay(
+              hud: makeHud(hp: 50, maxHp: 100, shield: 50),
+              onPause: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getSize(find.byKey(const Key('hud_hp_fill'))).width,
+          closeTo(fullTrackW * 0.5, 0.5),
+        );
+        expect(
+          tester.getSize(find.byKey(const Key('hud_shield_fill'))).width,
+          closeTo(fullTrackW, 0.5),
+        );
+
+        // 4) Full HP + Shield overflow (100/100, shield 20): scaled cleanly against 120 pool.
+        await tester.pumpWidget(
+          _wrapApp(
+            HudOverlay(
+              hud: makeHud(hp: 100, maxHp: 100, shield: 20),
+              onPause: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getSize(find.byKey(const Key('hud_hp_fill'))).width,
+          closeTo(fullTrackW * (100 / 120), 0.8),
+        );
+        expect(
+          tester.getSize(find.byKey(const Key('hud_shield_fill'))).width,
+          closeTo(fullTrackW, 0.5),
+        );
       },
     );
   });

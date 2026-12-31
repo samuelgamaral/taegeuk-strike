@@ -1201,7 +1201,7 @@ class _ToggleRow extends StatelessWidget {
                 ),
               ),
               Text(
-                value ? 'ON' : 'OFF',
+                value ? 'LIG.' : 'DESL.',
                 style: TextStyle(
                   color: value
                       ? const Color(0xFF4CD4B0)
