@@ -289,6 +289,9 @@ class MetaProgress {
 
   factory MetaProgress.fromJson(Map<String, dynamic> json) {
     final rawUpgrades = json['upgrades'];
+    if (rawUpgrades != null && rawUpgrades is! Map) {
+      throw const FormatException('MetaProgress upgrades must be a map');
+    }
     final parsedUpgrades = <AltarUpgradeId, int>{};
     if (rawUpgrades is Map) {
       for (final id in AltarUpgradeId.values) {

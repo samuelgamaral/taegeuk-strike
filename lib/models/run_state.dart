@@ -311,6 +311,9 @@ class RunState {
     }
 
     final rawBoons = json['boons'];
+    if (rawBoons != null && rawBoons is! List) {
+      throw const FormatException('RunState boons must be a list');
+    }
     final boons = <EquippedBoon>[];
     if (rawBoons is List) {
       for (final item in rawBoons) {
@@ -325,6 +328,9 @@ class RunState {
     }
 
     final rawDoors = json['nextDoors'];
+    if (rawDoors != null && rawDoors is! List) {
+      throw const FormatException('RunState nextDoors must be a list');
+    }
     final nextDoors = <DoorOption>[];
     if (rawDoors is List) {
       for (final item in rawDoors) {
@@ -339,6 +345,9 @@ class RunState {
     }
 
     final rawShop = json['shopItems'];
+    if (rawShop != null && rawShop is! List) {
+      throw const FormatException('RunState shopItems must be a list');
+    }
     final shopItems = <ShopItem>[];
     if (rawShop is List) {
       for (final item in rawShop) {
