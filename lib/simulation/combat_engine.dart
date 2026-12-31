@@ -362,6 +362,12 @@ class CombatEngine {
   /// Resolves a melee kick, dash-kick, Special (*Momdollyo*), or Fury swing
   /// against [target], including guard blocking/breaking, crits, Ki Mark,
   /// *Postura Inabalável*, kick/special Boons, and *Espírito Ardente* on kill.
+  ///
+  /// When resolving a single multi-target `FighterAction.special` swing across
+  /// multiple enemies, pass full [allTargets] on every hit (so *Espírito
+  /// Ardente* can explode any killed burning target) and set
+  /// [triggerSpecialAoE] to `true` only on the first hit to avoid duplicate
+  /// *Tornado Solar* splash damage.
   HitResult resolveMeleeHit({
     required AttackSwingEvent swing,
     required CombatTarget target,
@@ -369,6 +375,7 @@ class CombatEngine {
     required MetaProgress meta,
     required List<EquippedBoon> boons,
     required Random rng,
+    bool triggerSpecialAoE = true,
   }) {
     final triggeredEffects = <String>[];
     final chainHits = <({String targetId, int damage})>[];
@@ -462,8 +469,9 @@ class CombatEngine {
     }
 
     // Special-slot Boons.
-    // Note for Task 6: Tornado Solar radiates from swing.origin to other
-    // living targets in allTargets.
+    // Note for Task 6: pass `triggerSpecialAoE: isFirstHit` when resolving a
+    // single multi-target Special swing while keeping full `allTargets` so
+    // Espírito Ardente still fires for kills on hits 2..N.
     if (isSpecial) {
       final tornado = _findBoon(boons, BoonId.tornadoSolar);
       if (tornado != null) {
@@ -474,23 +482,25 @@ class CombatEngine {
         );
         triggeredEffects.add('tornadoSolar');
 
-        final radius = max(swing.range, tornadoSolarMinRadius);
-        final radiusSq = radius * radius;
-        final splashDamage =
-            max(1, (tornadoSolarSplashDamage * tornado.powerScale).round());
-        for (final other in allTargets) {
-          if (other.id == target.id || other.hp <= 0) continue;
-          if (other.position.distanceToSquared(swing.origin) > radiusSq) {
-            continue;
-          }
-          other.status.applyBurn(
-            duration: tornadoSolarBurnDuration,
-            dps: burnDps,
-          );
-          final splashKilled = _applyDamage(other, splashDamage);
-          chainHits.add((targetId: other.id, damage: splashDamage));
-          if (splashKilled && other.status.isBurning) {
-            pendingExplosions.add(other);
+        if (triggerSpecialAoE) {
+          final radius = max(swing.range, tornadoSolarMinRadius);
+          final radiusSq = radius * radius;
+          final splashDamage =
+              max(1, (tornadoSolarSplashDamage * tornado.powerScale).round());
+          for (final other in allTargets) {
+            if (other.id == target.id || other.hp <= 0) continue;
+            if (other.position.distanceToSquared(swing.origin) > radiusSq) {
+              continue;
+            }
+            other.status.applyBurn(
+              duration: tornadoSolarBurnDuration,
+              dps: burnDps,
+            );
+            final splashKilled = _applyDamage(other, splashDamage);
+            chainHits.add((targetId: other.id, damage: splashDamage));
+            if (splashKilled && other.status.isBurning) {
+              pendingExplosions.add(other);
+            }
           }
         }
       }

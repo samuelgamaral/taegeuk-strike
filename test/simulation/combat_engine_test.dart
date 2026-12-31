@@ -631,6 +631,87 @@ void main() {
     });
 
     test(
+        'Ri 3/4: multi-target Special applies tornadoSolar splash once while still firing espiritoArdente on later hits',
+        () {
+      final t1 = CombatTarget(id: 't1', position: Vector2(30, 0), hp: 200);
+      final t2 = CombatTarget(
+        id: 't2',
+        position: Vector2(35, 0),
+        hp: 40,
+        status: StatusEffects(burnTimer: 2.0, burnDps: 8.0),
+      );
+      final t3 = CombatTarget(id: 't3', position: Vector2(-10, 0), hp: 200);
+      final all = [t1, t2, t3];
+      final specialSwing = _swing(
+        action: FighterAction.special,
+        origin: Vector2(0, 0),
+        range: 56.0,
+        arcRadians: 2 * pi,
+        damageScale: 1.8,
+        breaksGuard: true,
+      );
+      const boons = [
+        EquippedBoon(id: BoonId.tornadoSolar, rarity: BoonRarity.common),
+        EquippedBoon(id: BoonId.espiritoArdente, rarity: BoonRarity.common),
+      ];
+
+      // Hit 1 triggers Tornado Solar splash once on t2 and t3 (12 dmg each).
+      final hit1 = engine.resolveMeleeHit(
+        swing: specialSwing,
+        target: t1,
+        allTargets: all,
+        meta: MetaProgress.initial(),
+        boons: boons,
+        rng: _FixedRandom(0.99),
+        triggerSpecialAoE: true,
+      );
+      expect(hit1.damage, 32);
+      expect(hit1.chainHits, [
+        (targetId: 't2', damage: 12),
+        (targetId: 't3', damage: 12),
+      ]);
+      expect(t1.hp, 168);
+      expect(t2.hp, 28);
+      expect(t3.hp, 188);
+
+      // Hit 2 disables radial Tornado Solar splash, but passes full allTargets
+      // so killing burning t2 still triggers Espírito Ardente (24 dmg to t1, t3).
+      final hit2 = engine.resolveMeleeHit(
+        swing: specialSwing,
+        target: t2,
+        allTargets: all,
+        meta: MetaProgress.initial(),
+        boons: boons,
+        rng: _FixedRandom(0.99),
+        triggerSpecialAoE: false,
+      );
+      expect(hit2.killed, isTrue);
+      expect(hit2.triggeredEffects, contains('espiritoArdente'));
+      expect(hit2.chainHits, [
+        (targetId: 't1', damage: 24),
+        (targetId: 't3', damage: 24),
+      ]);
+      expect(t1.hp, 144);
+      expect(t2.hp, 0);
+      expect(t3.hp, 164);
+
+      // Hit 3 skips Tornado Solar splash cleanly (no extra 12 dmg to t1).
+      final hit3 = engine.resolveMeleeHit(
+        swing: specialSwing,
+        target: t3,
+        allTargets: all,
+        meta: MetaProgress.initial(),
+        boons: boons,
+        rng: _FixedRandom(0.99),
+        triggerSpecialAoE: false,
+      );
+      expect(hit3.damage, 32);
+      expect(hit3.chainHits, isEmpty);
+      expect(t1.hp, 144);
+      expect(t3.hp, 132);
+    });
+
+    test(
         'Ri 4: espiritoArdente explodes on burning enemy death (DoT and melee kill)',
         () {
       const boons = [
