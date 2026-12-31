@@ -374,6 +374,114 @@ void main() {
       expect(controller.action, FighterAction.kick2);
     });
 
+    test('unavailable fury/dash/special/ki taps do not clobber buffered kick or block kickHeld chaining', () {
+      final arena = _openArena();
+
+      void stepIdle(MovementController controller, double total) {
+        var remaining = total;
+        while (remaining > 1e-9) {
+          final dt = remaining > 0.04 ? 0.04 : remaining;
+          controller.update(dt, MovementInput.idle(), arena);
+          remaining -= dt;
+        }
+      }
+
+      MovementController exhaustResources() {
+        final controller = MovementController(initialPosition: Vector2(360, 230));
+        // Special (0.36s duration, 2.2s CD).
+        controller.update(0.01, MovementInput(specialPressed: true), arena);
+        stepIdle(controller, 0.36);
+        // Ki #1 and #2 (0.18s each, 2.8s CD).
+        controller.update(0.01, MovementInput(kiPressed: true), arena);
+        stepIdle(controller, 0.18);
+        controller.update(0.01, MovementInput(kiPressed: true), arena);
+        stepIdle(controller, 0.18);
+        // Dash (0.15s duration, 0.55s CD); step 0.29s past start so the
+        // 0.12s post-dash dash-kick window has expired while >0.14s recharge remains.
+        controller.update(
+          0.01,
+          MovementInput(stick: Vector2(1, 0), dashPressed: true),
+          arena,
+        );
+        stepIdle(controller, 0.29);
+
+        expect(controller.furyGauge, 0.0);
+        expect(controller.dashCharges, 0);
+        expect(controller.kiCharges, 0);
+        expect(controller.specialCooldown, greaterThan(1.0));
+        return controller;
+      }
+
+      // Case A: valid buffered kick2 survives taps on all 4 unavailable buttons.
+      final buffered = exhaustResources();
+      buffered.update(0.01, MovementInput(kickPressed: true), arena);
+      expect(buffered.action, FighterAction.kick1);
+      stepIdle(buffered, 0.06); // t = 0.07s inside kick1 (0.20s total)
+      buffered.update(0.01, MovementInput(kickPressed: true), arena); // buffer kick2 (t=0.08s)
+
+      buffered.update(0.01, MovementInput(dashPressed: true), arena); // ~0.16s recharge left
+      buffered.update(0.01, MovementInput(furyPressed: true), arena);
+      buffered.update(0.01, MovementInput(specialPressed: true), arena);
+      buffered.update(0.01, MovementInput(kiPressed: true), arena);
+
+      MovementStepResult? kick2Buffered;
+      for (var i = 0; i < 12; i++) {
+        final step = buffered.update(0.01, MovementInput.idle(), arena);
+        if (step.attackSwing != null) {
+          kick2Buffered = step;
+          break;
+        }
+      }
+      expect(kick2Buffered, isNotNull);
+      expect(kick2Buffered!.attackSwing!.action, FighterAction.kick2);
+      expect(buffered.action, FighterAction.kick2);
+
+      // Case B: kickHeld auto-chaining is not blocked by unavailable button taps.
+      final held = exhaustResources();
+      held.update(0.01, MovementInput(kickPressed: true, kickHeld: true), arena);
+      expect(held.action, FighterAction.kick1);
+      held.update(0.02, MovementInput(dashPressed: true, kickHeld: true), arena);
+      held.update(0.02, MovementInput(furyPressed: true, kickHeld: true), arena);
+      held.update(0.02, MovementInput(specialPressed: true, kickHeld: true), arena);
+      held.update(0.02, MovementInput(kiPressed: true, kickHeld: true), arena);
+
+      MovementStepResult? kick2Held;
+      for (var i = 0; i < 15; i++) {
+        final step = held.update(0.01, MovementInput(kickHeld: true), arena);
+        if (step.attackSwing != null) {
+          kick2Held = step;
+          break;
+        }
+      }
+      expect(kick2Held, isNotNull);
+      expect(kick2Held!.attackSwing!.action, FighterAction.kick2);
+      expect(held.action, FighterAction.kick2);
+    });
+
+    test('buffers kick pressed 0.12s before kick1 ends under rawDt = 0.05 frames', () {
+      final arena = _openArena();
+      final controller = MovementController(initialPosition: Vector2(360, 230));
+
+      final first = controller.update(0.05, MovementInput(kickPressed: true), arena);
+      expect(first.attackSwing?.action, FighterAction.kick1);
+
+      // Advance to t = 0.08s (exactly 0.12s before kick1 finishes at 0.20s).
+      controller.update(0.03, MovementInput.idle(), arena);
+      expect(controller.action, FighterAction.kick1);
+
+      // Tap kick on a 20 FPS (0.05s) frame; buffer must not decay on capture frame.
+      final tap = controller.update(0.05, MovementInput(kickPressed: true), arena);
+      expect(tap.attackSwing, isNull); // t = 0.13s
+
+      final mid = controller.update(0.05, MovementInput.idle(), arena);
+      expect(mid.attackSwing, isNull); // t = 0.18s
+
+      final end = controller.update(0.05, MovementInput.idle(), arena); // t = 0.23s >= 0.20s
+      expect(end.attackSwing, isNotNull);
+      expect(end.attackSwing!.action, FighterAction.kick2);
+      expect(controller.action, FighterAction.kick2);
+    });
+
     test('soft aim assist nudges toward nearby enemy within 110px and +/-35 deg; opposite stick overrides', () {
       final arena = _openArena();
       final enemyDir = Vector2(cos(22 * pi / 180), sin(22 * pi / 180));

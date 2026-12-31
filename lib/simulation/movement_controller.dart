@@ -463,7 +463,7 @@ class MovementController {
         : 0.0;
 
     // Capture fresh button presses even during hitstop so taps are never lost.
-    _captureInputBuffer(input);
+    final capturedBufferThisFrame = _captureInputBuffer(input);
 
     if (_hitstopTimer > 0.0) {
       _hitstopTimer = max(0.0, _hitstopTimer - clampedDt);
@@ -483,7 +483,7 @@ class MovementController {
     _hurtIFrameTimer = max(0.0, _hurtIFrameTimer - clampedDt);
     _turnDustCooldown = max(0.0, _turnDustCooldown - clampedDt);
 
-    if (_inputBufferTimer > 0.0) {
+    if (!capturedBufferThisFrame && _inputBufferTimer > 0.0) {
       _inputBufferTimer = max(0.0, _inputBufferTimer - clampedDt);
       if (_inputBufferTimer == 0.0) {
         _bufferedAction = null;
@@ -722,24 +722,49 @@ class MovementController {
     );
   }
 
-  void _captureInputBuffer(MovementInput input) {
-    if (input.furyPressed) {
-      _bufferedAction = BufferedAction.fury;
-      _inputBufferTimer = GameConstants.inputBufferDuration;
-    } else if (input.dashPressed) {
-      _bufferedAction = BufferedAction.dash;
-      _inputBufferTimer = GameConstants.inputBufferDuration;
-    } else if (input.specialPressed) {
-      _bufferedAction = BufferedAction.special;
-      _inputBufferTimer = GameConstants.inputBufferDuration;
-    } else if (input.kiPressed) {
-      _bufferedAction = BufferedAction.ki;
-      _inputBufferTimer = GameConstants.inputBufferDuration;
-    } else if (input.kickPressed) {
-      _bufferedAction = BufferedAction.kick;
-      _inputBufferTimer = GameConstants.inputBufferDuration;
+  bool _captureInputBuffer(MovementInput input) {
+    if (input.furyPressed && _canBufferAction(BufferedAction.fury)) {
+      _setBuffer(BufferedAction.fury);
+      return true;
     }
+    if (input.dashPressed && _canBufferAction(BufferedAction.dash)) {
+      _setBuffer(BufferedAction.dash);
+      return true;
+    }
+    if (input.specialPressed && _canBufferAction(BufferedAction.special)) {
+      _setBuffer(BufferedAction.special);
+      return true;
+    }
+    if (input.kiPressed && _canBufferAction(BufferedAction.ki)) {
+      _setBuffer(BufferedAction.ki);
+      return true;
+    }
+    if (input.kickPressed) {
+      _setBuffer(BufferedAction.kick);
+      return true;
+    }
+    return false;
   }
+
+  void _setBuffer(BufferedAction action) {
+    _bufferedAction = action;
+    _inputBufferTimer = GameConstants.inputBufferDuration;
+  }
+
+  bool _canBufferAction(BufferedAction action) => switch (action) {
+        BufferedAction.fury => _furyGauge >= _maxFury,
+        BufferedAction.dash => _dashCharges > 0 ||
+            (maxDashCharges > 0 &&
+                (GameConstants.dashRechargeTime - _dashRechargeTimer) <=
+                    GameConstants.inputBufferDuration),
+        BufferedAction.special =>
+          _specialCooldown <= GameConstants.inputBufferDuration,
+        BufferedAction.ki => _kiCharges > 0 ||
+            (maxKiCharges > 0 &&
+                (kiRechargeDuration - _kiRechargeTimer) <=
+                    GameConstants.inputBufferDuration),
+        BufferedAction.kick => true,
+      };
 
   void _consumeBuffer() {
     _bufferedAction = null;
