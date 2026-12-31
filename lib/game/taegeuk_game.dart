@@ -293,6 +293,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   PixelAtlas? _atlas;
   MetaProgress _meta;
   RunState? _activeRun;
+  RunState? _roomEntryRunSnapshot;
   RunSummaryData? _lastRunSummary;
   ArenaBounds _currentArena = ArenaLayouts.forBiome(Biome.dojang);
 
@@ -301,6 +302,8 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   bool _loaded = false;
   bool _sanctuaryHealed = false;
   bool _pendingScrollFromRoom = false;
+  bool _hasSavedRunCache = false;
+  int? _savedRunRoomCache;
 
   // Player combat stats mirrored cleanly for Dojang & active run.
   int _dojangHp = GameConstants.baseMaxHp;
@@ -380,6 +383,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     }
 
     _meta = _storage.loadMeta();
+    _refreshSavedRunCache();
     audio.updateMeta(_meta);
     _movement.applyLoadout(meta: _meta, boons: const []);
     _dojangHp = CombatEngine.computeMaxHp(meta: _meta, boons: const []);
@@ -559,6 +563,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   void enterDojang() {
     _isPaused = false;
     _activeRun = null;
+    _roomEntryRunSnapshot = null;
     _lastRunSummary = null;
     _pendingBoonOffers = const [];
     _pendingScrollFromRoom = false;
@@ -593,7 +598,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     _activeRun = initialRun;
     _inDojang = false;
     _enterRoom(initialRun, spawnEnemies: true);
-    _saveActiveRunCheckpoint();
+    _commitRoomBoundaryCheckpoint(initialRun);
     overlayNotifier.value = GameOverlayState.playing;
     audio.resumeBgm();
     _showToast('Ato I · Pátio Hanok');
@@ -609,8 +614,14 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     _isPaused = false;
     _lastRunSummary = null;
     _activeRun = saved;
+    _roomEntryRunSnapshot = saved;
+    _hasSavedRunCache = true;
+    _savedRunRoomCache = saved.roomIndex;
     _inDojang = false;
-    _pendingScrollFromRoom = false;
+    _pendingScrollFromRoom = !saved.roomCleared &&
+        saved.pendingScrollUpgrade &&
+        saved.roomType != RoomType.merchant &&
+        saved.roomType != RoomType.sanctuary;
 
     final shouldSpawnEnemies = !saved.roomCleared &&
         saved.roomType != RoomType.merchant &&
@@ -619,6 +630,16 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
 
     if (saved.pendingBoonTrigram != null) {
       _openBoonPicker(saved.pendingBoonTrigram!);
+    } else if (saved.pendingScrollUpgrade) {
+      if (saved.boons.any((b) => b.level < GameConstants.maxBoonLevel)) {
+        _clearPendingInputs();
+        _isPaused = true;
+        overlayNotifier.value = GameOverlayState.scrollUpgrade;
+      } else {
+        _activeRun = saved.copyWith(pendingScrollUpgrade: false);
+        _commitRoomBoundaryCheckpoint(_activeRun!);
+        overlayNotifier.value = GameOverlayState.playing;
+      }
     } else {
       overlayNotifier.value = GameOverlayState.playing;
     }
@@ -630,6 +651,9 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   /// Deletes the saved run checkpoint from disk and refreshes the HUD snapshot.
   Future<void> abandonSavedRun() async {
     await _storage.clearActiveRun();
+    _roomEntryRunSnapshot = null;
+    _hasSavedRunCache = false;
+    _savedRunRoomCache = null;
     if (!_inDojang) {
       enterDojang();
       return;
@@ -637,31 +661,37 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     _emitHudSnapshot();
   }
 
-  /// Applies the selected Trigram [BoonOffer], clears any pending Boon flag,
-  /// saves a checkpoint, and resumes active play.
+  /// Applies the selected Trigram [BoonOffer], preserves non-formula Max HP
+  /// bonuses (e.g. Chá de Ginseng `+25`), clears any pending Boon flag, saves a
+  /// room-boundary checkpoint, and resumes active play.
   void selectBoonOffer(BoonOffer offer) {
     final run = _activeRun;
     if (run == null) return;
 
     final applied = BoonPoolService.applyOffer(run.boons, offer);
-    final nextMaxHp = CombatEngine.computeMaxHp(
-      meta: _meta,
-      boons: applied.boons,
+    final bonusMaxHp = max(
+      0,
+      run.maxHp - CombatEngine.computeMaxHp(meta: _meta, boons: run.boons),
     );
+    final nextMaxHp =
+        CombatEngine.computeMaxHp(meta: _meta, boons: applied.boons) +
+            bonusMaxHp;
     final maxHpGain = max(0, nextMaxHp - run.maxHp);
     final nextHp = (run.hp + maxHpGain).clamp(0, nextMaxHp);
 
-    _activeRun = run.copyWith(
+    final updated = run.copyWith(
       boons: applied.boons,
       maxHp: nextMaxHp,
       hp: nextHp,
       won: run.won + applied.bonusWon,
       rewardClaimed: true,
       clearPendingBoonTrigram: true,
+      furyGauge: _movement.furyGauge,
     );
+    _activeRun = updated;
     _pendingBoonOffers = const [];
-    _movement.applyLoadout(meta: _meta, boons: _activeRun!.boons);
-    _saveActiveRunCheckpoint();
+    _movement.applyLoadout(meta: _meta, boons: updated.boons);
+    _commitRoomBoundaryCheckpoint(updated);
 
     audio.playSfx(GameSfx.boonPick);
     audio.triggerHaptic(HapticKind.medium);
@@ -670,6 +700,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
           ? '+${offer.bonusWon} Won!'
           : offer.definition?.name ?? 'Bênção adquirida!',
     );
+    _clearPendingInputs();
     overlayNotifier.value = GameOverlayState.playing;
     _isPaused = false;
     _emitHudSnapshot();
@@ -694,17 +725,21 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     }
     if (!upgraded) return;
 
-    _activeRun = run.copyWith(
+    final updated = run.copyWith(
       boons: nextBoons,
       rewardClaimed: _pendingScrollFromRoom ? true : run.rewardClaimed,
+      pendingScrollUpgrade: false,
+      furyGauge: _movement.furyGauge,
     );
+    _activeRun = updated;
     _pendingScrollFromRoom = false;
-    _movement.applyLoadout(meta: _meta, boons: _activeRun!.boons);
-    _saveActiveRunCheckpoint();
+    _movement.applyLoadout(meta: _meta, boons: updated.boons);
+    _commitRoomBoundaryCheckpoint(updated);
 
     audio.playSfx(GameSfx.boonPick);
     audio.triggerHaptic(HapticKind.medium);
     _showToast('${BoonCatalog.byId(boonId).name} evoluído!');
+    _clearPendingInputs();
     overlayNotifier.value = GameOverlayState.playing;
     _isPaused = false;
     _emitHudSnapshot();
@@ -756,14 +791,17 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         _showToast('+$insigniaGain Insígnias permanentes!');
     }
 
-    _activeRun = run.copyWith(
+    final updated = run.copyWith(
       won: nextWon,
       hp: nextHp,
       maxHp: nextMaxHp,
       shopItems: nextShop,
       pendingBoonTrigram: openTrigram,
+      pendingScrollUpgrade: openScroll,
+      furyGauge: _movement.furyGauge,
     );
-    _saveActiveRunCheckpoint();
+    _activeRun = updated;
+    _commitRoomBoundaryCheckpoint(updated);
     audio.playSfx(GameSfx.boonPick);
     audio.triggerHaptic(HapticKind.medium);
 
@@ -771,6 +809,8 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       _openBoonPicker(openTrigram);
     } else if (openScroll) {
       _pendingScrollFromRoom = false;
+      _clearPendingInputs();
+      _isPaused = true;
       overlayNotifier.value = GameOverlayState.scrollUpgrade;
     }
 
@@ -810,12 +850,14 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
 
   void openOverlay(GameOverlayState overlay) {
     _previousOverlayIndex = overlayNotifier.value.index;
+    _clearPendingInputs();
     overlayNotifier.value = overlay;
     _isPaused = overlay != GameOverlayState.playing;
     _emitHudSnapshot();
   }
 
   void closeOverlay() {
+    _clearPendingInputs();
     overlayNotifier.value = GameOverlayState.playing;
     _isPaused = false;
     _emitHudSnapshot();
@@ -828,6 +870,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     }
     if (overlayNotifier.value == GameOverlayState.playing) {
       _previousOverlayIndex = GameOverlayState.playing.index;
+      _clearPendingInputs();
       overlayNotifier.value = GameOverlayState.pause;
       _isPaused = true;
       audio.pauseBgm();
@@ -836,6 +879,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   }
 
   void resumeFromPause() {
+    _clearPendingInputs();
     overlayNotifier.value = _previousOverlayIndex == GameOverlayState.pause.index
         ? GameOverlayState.playing
         : GameOverlayState.values[_previousOverlayIndex];
@@ -845,6 +889,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   }
 
   void returnToTitle() {
+    _clearPendingInputs();
     _saveActiveRunCheckpoint();
     _isPaused = true;
     overlayNotifier.value = GameOverlayState.title;
@@ -866,6 +911,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   /// Flushes the room-boundary [RunState] checkpoint and pauses BGM whenever
   /// Android backgrounds or suspends the app.
   void onAppPaused() {
+    _clearPendingInputs();
     _saveActiveRunCheckpoint();
     audio.pauseBgm();
     if (overlayNotifier.value == GameOverlayState.playing) {
@@ -1160,7 +1206,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       final pushDir = (enemy.position - swing.origin).length2 > 1e-4
           ? (enemy.position - swing.origin).normalized()
           : swing.direction.normalized();
-      final pushMag = swing.knockback * (enemy.isBoss ? 0.16 : 0.10);
+      final pushMag = swing.knockback * (enemy.isBoss ? 0.04 : 0.10);
       final slam = _combat.applyKnockbackAndWallSlam(
         target: enemy,
         pushDelta: enemy.isDummy ? Vector2.zero() : pushDir * pushMag,
@@ -1389,6 +1435,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     final newlySummoned = <EnemyInstance>[];
 
     for (final enemy in List<EnemyInstance>.from(_enemies)) {
+      if (_isPaused || (!_inDojang && _activeRun == null)) break;
       if (enemy.isDead) continue;
       final out = _enemyAi.updateEnemy(
         enemy,
@@ -1430,13 +1477,16 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       final hitbox = out.meleeHitbox;
       if (hitbox != null &&
           hitbox.containsCircle(_movement.position, _movement.radius)) {
-        if (_movement.checkPerfectDodge(hitbox.origin, hitbox.range * 0.65)) {
+        if (_movement.checkPerfectDodge(hitbox.origin, hitbox.range)) {
           _handlePerfectDodge(enemy, boons);
         } else if (!_movement.isInvulnerable) {
           _damagePlayer(hitbox.damage, sourcePos: hitbox.origin, boons: boons);
+          if (_isPaused || (!_inDojang && _activeRun == null)) break;
         }
       }
     }
+
+    if (_isPaused || (!_inDojang && _activeRun == null)) return;
 
     if (newlySummoned.isNotEmpty) {
       for (final spawned in newlySummoned) {
@@ -1645,12 +1695,14 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     }
 
     final doors = RoomDirector.generateNextDoors(run.roomIndex, run, _rng);
-    _activeRun = run.copyWith(
+    final cleared = run.copyWith(
       hp: healedHp,
       roomCleared: true,
       nextDoors: doors,
       won: run.won + 18,
+      furyGauge: _movement.furyGauge,
     );
+    _activeRun = cleared;
     audio.playSfx(GameSfx.roomClear);
     audio.triggerHaptic(HapticKind.medium);
     _spawnExpandingRing(
@@ -1666,7 +1718,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     }
 
     _spawnGatesForDoors(doors, isOpen: true);
-    _saveActiveRunCheckpoint();
+    _commitRoomBoundaryCheckpoint(cleared);
     _emitHudSnapshot();
   }
 
@@ -1739,16 +1791,21 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       rewardClaimed: false,
       pendingBoonTrigram: pendingTrigram,
       clearPendingBoonTrigram: pendingTrigram == null,
+      sanctuaryHealed: false,
+      pendingScrollUpgrade: openScroll,
+      furyGauge: _movement.furyGauge,
     );
 
     _activeRun = nextRun;
     _enterRoom(nextRun, spawnEnemies: !isPeaceful);
-    _saveActiveRunCheckpoint();
+    _commitRoomBoundaryCheckpoint(nextRun);
 
     if (pendingTrigram != null) {
       _openBoonPicker(pendingTrigram);
     } else if (openScroll) {
       _pendingScrollFromRoom = true;
+      _clearPendingInputs();
+      _isPaused = true;
       overlayNotifier.value = GameOverlayState.scrollUpgrade;
     } else {
       overlayNotifier.value = GameOverlayState.playing;
@@ -1759,6 +1816,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   void _openBoonPicker(Trigram trigram) {
     final run = _activeRun;
     if (run == null) return;
+    _clearPendingInputs();
     _pendingBoonOffers = BoonPoolService.rollOffers(
       trigram: trigram,
       owned: run.boons,
@@ -1773,7 +1831,17 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     if (run == null || _sanctuaryHealed) return;
     _sanctuaryHealed = true;
     final heal = max(1, (run.maxHp * 0.30).round());
-    _healPlayer(heal);
+    final updated = run.copyWith(
+      hp: (run.hp + heal).clamp(0, run.maxHp),
+      sanctuaryHealed: true,
+      furyGauge: _movement.furyGauge,
+    );
+    _activeRun = updated;
+    _spawnFloatingText(
+      '+$heal HP',
+      _movement.position + Vector2(0, -24),
+      GameConstants.dancheongJade,
+    );
     audio.playSfx(GameSfx.boonPick);
     audio.triggerHaptic(HapticKind.medium);
     _spawnExpandingRing(
@@ -1783,7 +1851,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       GameConstants.dancheongJade,
     );
     _showToast('Santuário: +$heal Vida');
-    _saveActiveRunCheckpoint();
+    _commitRoomBoundaryCheckpoint(updated);
     _emitHudSnapshot();
   }
 
@@ -1812,6 +1880,9 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     );
     _storage.saveMeta(_meta);
     _storage.clearActiveRun();
+    _roomEntryRunSnapshot = null;
+    _hasSavedRunCache = false;
+    _savedRunRoomCache = null;
 
     _lastRunSummary = RunSummaryData(
       victory: victory,
@@ -1828,6 +1899,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     );
 
     _activeRun = null;
+    _clearPendingInputs();
     _isPaused = true;
     audio.playSfx(victory ? GameSfx.roomClear : GameSfx.hitPlayer);
     overlayNotifier.value = GameOverlayState.runSummary;
@@ -1839,6 +1911,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   // ---------------------------------------------------------------------------
 
   void _clearWorld() {
+    _clearPendingInputs();
     for (final comp in _roomComponents) {
       comp.removeFromParent();
     }
@@ -1947,7 +2020,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   void _enterRoom(RunState run, {required bool spawnEnemies}) {
     _clearWorld();
     _combat.resetRoomState();
-    _sanctuaryHealed = false;
+    _sanctuaryHealed = run.sanctuaryHealed;
     _spikeClock = 0.0;
     _hitFloorSpikeThisCycle = false;
 
@@ -2488,15 +2561,42 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     _toastTimer = 2.6;
   }
 
+  void _clearPendingInputs() {
+    _queuedKick = false;
+    _queuedDash = false;
+    _queuedSpecial = false;
+    _queuedKi = false;
+    _queuedFury = false;
+    _touchStick = Vector2.zero();
+    _touchKickHeld = false;
+    _pressedKeys.clear();
+  }
+
+  void _refreshSavedRunCache() {
+    final saved = _storage.loadActiveRun();
+    _hasSavedRunCache = saved != null;
+    _savedRunRoomCache = saved?.roomIndex;
+  }
+
+  void _commitRoomBoundaryCheckpoint(RunState state) {
+    _roomEntryRunSnapshot = state;
+    _hasSavedRunCache = true;
+    _savedRunRoomCache = state.roomIndex;
+    _storage.saveActiveRun(state);
+  }
+
   void _saveActiveRunCheckpoint() {
-    final run = _activeRun;
-    if (run == null) return;
-    _storage.saveActiveRun(run.copyWith(furyGauge: _movement.furyGauge));
+    final snapshot = _activeRun?.roomCleared == true
+        ? _activeRun
+        : _roomEntryRunSnapshot;
+    if (_activeRun == null || snapshot == null) return;
+    _hasSavedRunCache = true;
+    _savedRunRoomCache = snapshot.roomIndex;
+    _storage.saveActiveRun(snapshot);
   }
 
   void _emitHudSnapshot() {
     final run = _activeRun;
-    final saved = _storage.loadActiveRun();
     EnemyInstance? boss;
     for (final enemy in _enemies) {
       if (enemy.isBoss && !enemy.isDead) {
@@ -2509,8 +2609,8 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
 
     hudNotifier.value = HudSnapshot(
       inDojang: _inDojang,
-      hasSavedRun: saved != null,
-      savedRunRoomIndex: saved?.roomIndex,
+      hasSavedRun: _hasSavedRunCache,
+      savedRunRoomIndex: _savedRunRoomCache,
       hp: run?.hp ?? _dojangHp,
       maxHp: run?.maxHp ??
           CombatEngine.computeMaxHp(meta: _meta, boons: const []),

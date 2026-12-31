@@ -190,6 +190,8 @@ class RunState {
     this.enemiesDefeated = 0,
     required this.seed,
     this.pendingBoonTrigram,
+    this.sanctuaryHealed = false,
+    this.pendingScrollUpgrade = false,
   })  : boons = List.unmodifiable(boons),
         nextDoors = List.unmodifiable(nextDoors),
         shopItems = List.unmodifiable(shopItems);
@@ -213,6 +215,8 @@ class RunState {
   final int enemiesDefeated;
   final int seed;
   final Trigram? pendingBoonTrigram;
+  final bool sanctuaryHealed;
+  final bool pendingScrollUpgrade;
 
   int get actNumber => roomIndex <= 3 ? 1 : (roomIndex <= 6 ? 2 : 3);
 
@@ -237,6 +241,8 @@ class RunState {
     int? seed,
     Trigram? pendingBoonTrigram,
     bool clearPendingBoonTrigram = false,
+    bool? sanctuaryHealed,
+    bool? pendingScrollUpgrade,
   }) {
     return RunState(
       roomIndex: roomIndex ?? this.roomIndex,
@@ -260,6 +266,8 @@ class RunState {
       pendingBoonTrigram: clearPendingBoonTrigram
           ? null
           : (pendingBoonTrigram ?? this.pendingBoonTrigram),
+      sanctuaryHealed: sanctuaryHealed ?? this.sanctuaryHealed,
+      pendingScrollUpgrade: pendingScrollUpgrade ?? this.pendingScrollUpgrade,
     );
   }
 
@@ -283,6 +291,8 @@ class RunState {
         'enemiesDefeated': enemiesDefeated,
         'seed': seed,
         'pendingBoonTrigram': pendingBoonTrigram?.name,
+        'sanctuaryHealed': sanctuaryHealed,
+        'pendingScrollUpgrade': pendingScrollUpgrade,
       };
 
   factory RunState.fromJson(Map<String, dynamic> json) {
@@ -370,6 +380,8 @@ class RunState {
     final rawRewardClaimed = json['rewardClaimed'];
     final rawElapsed = json['elapsedSeconds'];
     final rawDefeated = json['enemiesDefeated'];
+    final rawSanctuaryHealed = json['sanctuaryHealed'];
+    final rawPendingScroll = json['pendingScrollUpgrade'];
 
     return RunState(
       roomIndex: roomIndex,
@@ -399,6 +411,9 @@ class RunState {
       pendingBoonTrigram: rawPendingTrigram is String
           ? Trigram.values.byName(rawPendingTrigram)
           : null,
+      sanctuaryHealed:
+          rawSanctuaryHealed is bool ? rawSanctuaryHealed : false,
+      pendingScrollUpgrade: rawPendingScroll is bool ? rawPendingScroll : false,
     );
   }
 }

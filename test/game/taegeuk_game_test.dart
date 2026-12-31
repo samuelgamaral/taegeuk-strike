@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flame/extensions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:taegeuk_strike/audio/audio_service.dart';
 import 'package:taegeuk_strike/game/components/arena_renderer.dart';
 import 'package:taegeuk_strike/game/taegeuk_game.dart';
 import 'package:taegeuk_strike/models/belt_and_meta.dart';
@@ -226,6 +227,309 @@ void main() {
       expect(atlas.enemyFrame('baekho_p1', 'idle')!.srcRect.top, 208.0);
       expect(atlas.enemyFrame('baekho_p2', 'idle')!.srcRect.top, 256.0);
       dummyImg.dispose();
+    });
+
+    test('Ginseng Tea +25 Max HP is preserved when picking fonteDaMontanha (+15%)', () async {
+      final storage = await createStorage();
+      await storage.saveActiveRun(
+        RunState(
+          roomIndex: 2,
+          biome: Biome.hanokCourtyard,
+          roomType: RoomType.combat,
+          hp: 125,
+          maxHp: 125,
+          revivesLeft: 0,
+          seed: 11,
+          pendingBoonTrigram: Trigram.gam,
+        ),
+      );
+
+      final game = TaegeukGame(storage: storage, testMode: true, seed: 11);
+      await game.onLoad();
+      expect(game.continueSavedRun(), isTrue);
+
+      game.selectBoonOffer(
+        const BoonOffer.newBoon(
+          boonId: BoonId.fonteDaMontanha,
+          rarity: BoonRarity.common,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      // Base 100 * 1.15 = 115, plus preserved Ginseng +25 = 140.
+      expect(game.activeRun!.maxHp, 140);
+      expect(game.activeRun!.hp, 140);
+      expect(storage.loadActiveRun()!.maxHp, 140);
+      expect(storage.loadActiveRun()!.hp, 140);
+    });
+
+    test('espiritoIndomavel revives twice to 40% HP, lethal hit ends run, and post-defeat onAppPaused does not re-save', () async {
+      final storage = await createStorage();
+      await storage.saveMeta(
+        MetaProgress(upgrades: {AltarUpgradeId.espiritoIndomavel: 2}),
+      );
+
+      final game = TaegeukGame(storage: storage, testMode: true, seed: 15);
+      await game.onLoad();
+      game.startNewRun(seed: 15);
+      await Future<void>.delayed(Duration.zero);
+      expect(game.activeRun!.revivesLeft, 2);
+
+      final attacker = game.enemies.first;
+      for (final other in game.enemies.skip(1)) {
+        other.hp = 0;
+      }
+
+      // Drive real enemy attacks until both revives trigger and third lethal hit ends run.
+      var sawRevive1 = false;
+      var sawRevive2 = false;
+      for (var step = 0; step < 600 && game.activeRun != null; step++) {
+        attacker.position = game.playerPosition + Vector2(12, 0);
+        attacker.attackCooldown = 0.0;
+        game.update(0.04);
+        final run = game.activeRun;
+        if (run != null) {
+          if (run.revivesLeft == 1 && !sawRevive1) {
+            sawRevive1 = true;
+            expect(run.hp, (run.maxHp * 0.40).round());
+          } else if (run.revivesLeft == 0 && !sawRevive2) {
+            sawRevive2 = true;
+            expect(run.hp, (run.maxHp * 0.40).round());
+          }
+        }
+      }
+      await Future<void>.delayed(Duration.zero);
+
+      expect(sawRevive1, isTrue);
+      expect(sawRevive2, isTrue);
+      expect(game.activeRun, isNull);
+      expect(game.overlayNotifier.value, GameOverlayState.runSummary);
+      expect(storage.loadActiveRun(), isNull);
+
+      game.onAppPaused();
+      await Future<void>.delayed(Duration.zero);
+      expect(storage.loadActiveRun(), isNull);
+    });
+
+    test('multi-target Special triggers tornadoSolar splash once while burning kill triggers espiritoArdente', () async {
+      final storage = await createStorage();
+      await storage.saveActiveRun(
+        RunState(
+          roomIndex: 1,
+          biome: Biome.hanokCourtyard,
+          roomType: RoomType.combat,
+          hp: 100,
+          maxHp: 100,
+          revivesLeft: 0,
+          seed: 21,
+          boons: const [
+            EquippedBoon(id: BoonId.tornadoSolar, rarity: BoonRarity.common),
+            EquippedBoon(id: BoonId.espiritoArdente, rarity: BoonRarity.common),
+          ],
+        ),
+      );
+
+      final game = TaegeukGame(storage: storage, testMode: true, seed: 21);
+      await game.onLoad();
+      expect(game.continueSavedRun(), isTrue);
+      expect(game.enemies.length, greaterThanOrEqualTo(3));
+
+      final p = game.playerPosition;
+      final e0 = game.enemies[0];
+      final e1 = game.enemies[1];
+      final e2 = game.enemies[2];
+
+      e0
+        ..position = p + Vector2(20, 0)
+        ..hp = 10
+        ..maxHp = 100
+        ..status.applyBurn(duration: 3.0, dps: 8.0);
+      e1
+        ..position = p + Vector2(40, 0)
+        ..hp = 200
+        ..maxHp = 200;
+      // Outside direct Special reach (56 + 11 = 67) & outside e0 explosion (60),
+      // yet inside tornadoSolar splash radius (72).
+      e2
+        ..position = p + Vector2(-68, 0)
+        ..hp = 200
+        ..maxHp = 200;
+
+      game.pressSpecial();
+      game.update(0.016);
+
+      expect(e0.hp, 0);
+      // e1 takes 1 Tornado Solar splash (12) + 24 Espírito Ardente explosion + 32 direct Special = 68.
+      expect(e1.hp, 132);
+      // e2 takes ONLY 1 Tornado Solar splash (12), not 24.
+      expect(e2.hp, 188);
+    });
+
+    test('mid-room onAppPaused preserves room-boundary checkpoint, and sanctuaryHealed & pendingScrollUpgrade survive resume', () async {
+      // 1. Anti-farm room-boundary checkpointing
+      final storage = await createStorage();
+      final game = TaegeukGame(storage: storage, testMode: true, seed: 33);
+      await game.onLoad();
+      game.startNewRun(seed: 33);
+      await Future<void>.delayed(Duration.zero);
+
+      final victim = game.enemies.first;
+      victim
+        ..position = game.playerPosition + Vector2(20, 0)
+        ..hp = 1;
+      game.pressKick();
+      game.update(0.016);
+      expect(victim.hp, 0);
+      expect(game.activeRun!.won, greaterThan(0));
+      expect(game.activeRun!.pendingInsignias, greaterThan(0));
+      expect(game.activeRun!.roomCleared, isFalse);
+
+      game.onAppPaused();
+      await Future<void>.delayed(Duration.zero);
+      expect(storage.loadActiveRun()!.won, 0);
+      expect(storage.loadActiveRun()!.pendingInsignias, 0);
+
+      // 2. Sanctuary heal cannot be double-claimed after save/resume
+      final storageSanctuary = await createStorage();
+      await storageSanctuary.saveActiveRun(
+        RunState(
+          roomIndex: 8,
+          biome: Biome.mountainTemple,
+          roomType: RoomType.sanctuary,
+          hp: 50,
+          maxHp: 100,
+          revivesLeft: 0,
+          won: 300,
+          roomCleared: true,
+          seed: 44,
+        ),
+      );
+      final sGame1 = TaegeukGame(storage: storageSanctuary, testMode: true, seed: 44);
+      await sGame1.onLoad();
+      expect(sGame1.continueSavedRun(), isTrue);
+      // Walk to shrine (center + (78, -16))
+      final shrinePos = sGame1.currentArena.center + Vector2(78, -16);
+      sGame1.setMoveVector((shrinePos - sGame1.playerPosition).normalized());
+      for (var i = 0; i < 60 && sGame1.hudNotifier.value.interactZone != DojangZone.sanctuary; i++) {
+        sGame1.update(0.04);
+      }
+      expect(sGame1.hudNotifier.value.interactZone, DojangZone.sanctuary);
+      sGame1.pressInteract();
+      await Future<void>.delayed(Duration.zero);
+      expect(sGame1.activeRun!.hp, 80);
+      expect(storageSanctuary.loadActiveRun()!.sanctuaryHealed, isTrue);
+
+      final sGame2 = TaegeukGame(storage: storageSanctuary, testMode: true, seed: 44);
+      await sGame2.onLoad();
+      expect(sGame2.continueSavedRun(), isTrue);
+      sGame2.setMoveVector((shrinePos - sGame2.playerPosition).normalized());
+      for (var i = 0; i < 60; i++) {
+        sGame2.update(0.04);
+      }
+      expect(sGame2.hudNotifier.value.interactZone, isNot(DojangZone.sanctuary));
+      sGame2.pressInteract();
+      expect(sGame2.activeRun!.hp, 80);
+
+      // 3. Pending Scroll Upgrade survives merchant buy + save/resume
+      final storageScroll = await createStorage();
+      final stock = RoomDirector.generateShopStock(5, Random(1));
+      final scrollItem = stock.firstWhere((s) => s.kind == ShopItemKind.scrollUpgrade);
+      await storageScroll.saveActiveRun(
+        RunState(
+          roomIndex: 5,
+          biome: Biome.bambooForest,
+          roomType: RoomType.merchant,
+          hp: 100,
+          maxHp: 100,
+          revivesLeft: 0,
+          won: 300,
+          boons: const [
+            EquippedBoon(id: BoonId.chamaDoDragao, rarity: BoonRarity.common),
+          ],
+          shopItems: stock,
+          roomCleared: true,
+          seed: 55,
+        ),
+      );
+      final mGame1 = TaegeukGame(storage: storageScroll, testMode: true, seed: 55);
+      await mGame1.onLoad();
+      expect(mGame1.continueSavedRun(), isTrue);
+      expect(mGame1.buyShopItem(scrollItem), isTrue);
+      await Future<void>.delayed(Duration.zero);
+      expect(mGame1.overlayNotifier.value, GameOverlayState.scrollUpgrade);
+      expect(storageScroll.loadActiveRun()!.pendingScrollUpgrade, isTrue);
+
+      final mGame2 = TaegeukGame(storage: storageScroll, testMode: true, seed: 55);
+      await mGame2.onLoad();
+      expect(mGame2.continueSavedRun(), isTrue);
+      expect(mGame2.overlayNotifier.value, GameOverlayState.scrollUpgrade);
+      mGame2.upgradeBoonById(BoonId.chamaDoDragao);
+      await Future<void>.delayed(Duration.zero);
+      expect(mGame2.activeRun!.boons.first.level, 2);
+      expect(storageScroll.loadActiveRun()!.pendingScrollUpgrade, isFalse);
+    });
+
+    test('AudioService testMode safely no-ops across all audio and haptic calls', () async {
+      final audio = AudioService(meta: MetaProgress.initial(), testMode: true);
+      await audio.init();
+      for (final sfx in GameSfx.values) {
+        audio.playSfx(sfx);
+      }
+      for (final kind in HapticKind.values) {
+        audio.triggerHaptic(kind);
+      }
+      audio.startBgm();
+      expect(audio.bgmPlaying, isFalse);
+      audio.pauseBgm();
+      audio.resumeBgm();
+      audio.updateMeta(MetaProgress(sfxEnabled: false, musicEnabled: false, hapticsEnabled: false));
+      audio.stopBgm();
+      audio.dispose();
+    });
+
+    test('bosses resist knockback more strongly than regular enemies', () async {
+      final storageRegular = await createStorage();
+      final regularGame = TaegeukGame(storage: storageRegular, testMode: true, seed: 70);
+      await regularGame.onLoad();
+      regularGame.startNewRun(seed: 70);
+      final regular = regularGame.enemies.first;
+      for (final other in regularGame.enemies.skip(1)) {
+        other.hp = 0;
+      }
+      final regularStart = regularGame.playerPosition + Vector2(20, 0);
+      regular
+        ..position = regularStart.clone()
+        ..hp = 200
+        ..maxHp = 200;
+      regularGame.pressKick();
+      regularGame.update(0.016);
+      final regularDisplacement = regular.position.distanceTo(regularStart);
+
+      final storageBoss = await createStorage();
+      await storageBoss.saveActiveRun(
+        RunState(
+          roomIndex: 3,
+          biome: Biome.hanokCourtyard,
+          roomType: RoomType.miniBoss,
+          hp: 100,
+          maxHp: 100,
+          revivesLeft: 0,
+          seed: 70,
+        ),
+      );
+      final bossGame = TaegeukGame(storage: storageBoss, testMode: true, seed: 70);
+      await bossGame.onLoad();
+      expect(bossGame.continueSavedRun(), isTrue);
+      final boss = bossGame.enemies.first;
+      final bossStart = bossGame.playerPosition + Vector2(20, 0);
+      boss.position = bossStart.clone();
+      bossGame.pressKick();
+      bossGame.update(0.016);
+      final bossDisplacement = boss.position.distanceTo(bossStart);
+
+      expect(regularDisplacement, greaterThan(0.0));
+      expect(bossDisplacement, greaterThan(0.0));
+      expect(bossDisplacement, lessThan(regularDisplacement));
     });
   });
 }
