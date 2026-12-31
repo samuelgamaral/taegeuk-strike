@@ -128,6 +128,51 @@ void main() {
       // Turns gradually rather than snapping instantly 180 degrees.
       expect(enemy.facing.x, greaterThan(0.5));
     });
+
+    test('does not snap shield 180 degrees onto flanking player when attackCooldown is 0', () {
+      final enemy = EnemyInstance.create(
+        id: 'm_flank',
+        type: EnemyType.mongeEscudo,
+        position: Vector2(360, 220),
+        initialCooldown: 0.0,
+      );
+      enemy.facing = Vector2(1, 0);
+
+      // Player stands close (40px <= 56px) directly behind the monk's shield.
+      final behindPlayer = Vector2(320, 220);
+      controller.updateEnemy(enemy, 0.02, behindPlayer, arena);
+
+      expect(enemy.aiState, EnemyAIState.chase);
+      expect(enemy.activeTelegraph, isNull);
+      expect(enemy.facing.x, greaterThan(0.95));
+
+      // Still rotates slowly over subsequent ticks until player is in front.
+      _stepFor(controller, enemy, 0.20, behindPlayer, arena);
+      expect(enemy.facing.x, greaterThan(0.5));
+    });
+
+    test('starts shieldBash only when player lies in frontal arc without snapping facing', () {
+      final enemy = EnemyInstance.create(
+        id: 'm_front',
+        type: EnemyType.mongeEscudo,
+        position: Vector2(360, 220),
+        initialCooldown: 0.0,
+      );
+      final initialFacing = Vector2(1, 0);
+      enemy.facing = initialFacing.clone();
+
+      // Player is 40px ahead and 40 degrees off-axis (inside pi*0.85 frontal cone).
+      final angle = 40.0 * pi / 180.0;
+      final frontPlayer = enemy.position + Vector2(cos(angle), sin(angle)) * 40.0;
+      controller.updateEnemy(enemy, 0.02, frontPlayer, arena);
+
+      expect(enemy.aiState, EnemyAIState.telegraph);
+      expect(enemy.activePattern, EnemyAttackPattern.shieldBash);
+      expect(enemy.facing.x, closeTo(initialFacing.x, 1e-6));
+      expect(enemy.facing.y, closeTo(initialFacing.y, 1e-6));
+      expect(enemy.attackDirection.x, closeTo(initialFacing.x, 1e-6));
+      expect(enemy.attackDirection.y, closeTo(initialFacing.y, 1e-6));
+    });
   });
 
   group('assassinoBambu', () {

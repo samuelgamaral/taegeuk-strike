@@ -325,6 +325,7 @@ class EnemyAIController {
   static const double bonecoTreinoTelegraph = 0.85;
 
   static const double _mongeTurnRateRadPerSec = 1.65;
+  static final double _mongeBashMinDot = cos(pi * 0.85 * 0.5);
   static const double _separationPadding = 4.0;
   static const double _phase2CadenceScale = 0.80;
   static const double _phase2RecoveryScale = 0.65;
@@ -724,7 +725,7 @@ class EnemyAIController {
 
     // Decide whether to start a telegraph attack.
     if (enemy.attackCooldown <= 0.0) {
-      final pattern = _trySelectPattern(enemy, distToPlayer);
+      final pattern = _trySelectPattern(enemy, distToPlayer, dirToPlayer);
       if (pattern != null) {
         _enterTelegraph(enemy, pattern, playerPos, dirToPlayer, arena);
         return;
@@ -775,6 +776,7 @@ class EnemyAIController {
   EnemyAttackPattern? _trySelectPattern(
     EnemyInstance enemy,
     double distToPlayer,
+    Vector2 dirToPlayer,
   ) {
     switch (enemy.type) {
       case EnemyType.recrutaSombrio:
@@ -785,7 +787,13 @@ class EnemyAIController {
         return distToPlayer <= 280.0 ? EnemyAttackPattern.spiritArrow : null;
 
       case EnemyType.mongeEscudo:
-        return distToPlayer <= 56.0 ? EnemyAttackPattern.shieldBash : null;
+        if (distToPlayer > 56.0) return null;
+        final facing = enemy.facing.length2 > 1e-8
+            ? enemy.facing.normalized()
+            : Vector2(-1.0, 0.0);
+        return facing.dot(dirToPlayer) >= _mongeBashMinDot
+            ? EnemyAttackPattern.shieldBash
+            : null;
 
       case EnemyType.assassinoBambu:
         return distToPlayer <= 150.0 ? EnemyAttackPattern.blinkDash : null;
@@ -826,14 +834,21 @@ class EnemyAIController {
     Vector2 dirToPlayer,
     ArenaBounds? arena,
   ) {
-    final safeDir =
-        dirToPlayer.length2 > 1e-6 ? dirToPlayer.normalized() : Vector2(-1.0, 0.0);
+    final safeDir = enemy.type == EnemyType.mongeEscudo
+        ? (enemy.facing.length2 > 1e-8
+            ? enemy.facing.normalized()
+            : Vector2(-1.0, 0.0))
+        : (dirToPlayer.length2 > 1e-6
+            ? dirToPlayer.normalized()
+            : Vector2(-1.0, 0.0));
     enemy.aiState = EnemyAIState.telegraph;
     enemy.activePattern = pattern;
     enemy.stateTimer = 0.0;
     enemy.attackFired = false;
     enemy.velocity = Vector2.zero();
-    enemy.facing = safeDir.clone();
+    if (enemy.type != EnemyType.mongeEscudo) {
+      enemy.facing = safeDir.clone();
+    }
     enemy.attackOrigin = enemy.position.clone();
     enemy.attackDirection = safeDir.clone();
 
