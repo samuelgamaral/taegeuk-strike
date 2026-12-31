@@ -435,32 +435,42 @@ def build_hero_frame(name: str) -> Tuple[Image.Image, Image.Image]:
     elif name in ("run1", "run2", "run3", "run4"):
         phase = int(name[-1]) - 1
         bob = [0, 1, 0, 1][phase]
+        tx0 = 11 if phase in (0, 2) else 12
         if phase == 0:
             _draw_leg(body, 13, 20 + bob, 6, 27, 3, 2)
             _draw_leg(body, 17, 20 + bob, 22, 28, 3, 2)
             _draw_arm(body, 18, 14 + bob, 24, 15 + bob, BLUE)
-            _draw_dobok_torso(body, 11, 13 + bob, 10, 7)
+            _draw_dobok_torso(body, tx0, 13 + bob, 10, 7)
             _draw_arm(body, 12, 15 + bob, 7, 18 + bob, RED)
         elif phase == 1:
             _draw_leg(body, 14, 20 + bob, 11, 28, 3, 2)
             _draw_leg(body, 17, 20 + bob, 20, 26, 3, 2)
             _draw_arm(body, 17, 14 + bob, 23, 16 + bob, BLUE)
-            _draw_dobok_torso(body, 12, 13 + bob, 10, 7)
+            _draw_dobok_torso(body, tx0, 13 + bob, 10, 7)
             _draw_arm(body, 12, 15 + bob, 8, 18 + bob, RED)
         elif phase == 2:
             _draw_leg(body, 14, 20 + bob, 23, 27, 3, 2)
             _draw_leg(body, 16, 20 + bob, 8, 28, 3, 2)
             _draw_arm(body, 17, 14 + bob, 9, 16 + bob, BLUE)
-            _draw_dobok_torso(body, 11, 13 + bob, 10, 7)
+            _draw_dobok_torso(body, tx0, 13 + bob, 10, 7)
             _draw_arm(body, 18, 15 + bob, 24, 15 + bob, RED)
         else:
             _draw_leg(body, 13, 20 + bob, 19, 27, 3, 2)
             _draw_leg(body, 17, 20 + bob, 13, 28, 3, 2)
             _draw_arm(body, 12, 15 + bob, 8, 16 + bob, BLUE)
-            _draw_dobok_torso(body, 12, 13 + bob, 10, 7)
+            _draw_dobok_torso(body, tx0, 13 + bob, 10, 7)
             _draw_arm(body, 19, 15 + bob, 24, 16 + bob, RED)
-        rect(body, 11, 19 + bob, 20, 20 + bob, WHITE_DP)
-        _draw_belt_mask(belt, 11, 19 + bob, 20, 20 + bob, 16, [(14, 21 + bob), (7, 23 + bob)], [(15, 21 + bob), (9, 25 + bob)])
+        rect(body, tx0, 19 + bob, tx0 + 9, 20 + bob, WHITE_DP)
+        _draw_belt_mask(
+            belt,
+            tx0,
+            19 + bob,
+            tx0 + 9,
+            20 + bob,
+            tx0 + 5,
+            [(tx0 + 3, 21 + bob), (tx0 - 4, 23 + bob)],
+            [(tx0 + 4, 21 + bob), (tx0 - 2, 25 + bob)],
+        )
         _draw_hero_head(body, 12, 4 + bob, "fierce", tail_dx=-2, tail_dy=-1 if bob else 0)
 
     elif name == "dash":
@@ -689,6 +699,7 @@ def generate_hero_sheets() -> Dict:
 def draw_enemy_32(kind: str, pose: str) -> Image.Image:
     body = new_canvas(32, 32)
     fx = new_canvas(32, 32)
+    fx_top = new_canvas(32, 32)
 
     bob = 1 if pose in ("run2",) else 0
     # Distinct color-coded defeat silhouettes with puff clouds
@@ -748,9 +759,11 @@ def draw_enemy_32(kind: str, pose: str) -> Image.Image:
         elif pose == "windup":
             line(body, 11, 15, 6, 12, dark, 3)
             ellipse(body, 6, 12, 2, 2, SKIN_SH)
-            # Clear telegraph gleam!
-            ellipse(fx, 20, 6, 2.5, 2.5, RED_HI)
-            px(fx, 20, 6, WHITE_PURE)
+            # Clear unoccluded telegraph gleam on fx_top!
+            ellipse(fx_top, 21, 5, 2.5, 2.5, RED_HI)
+            line(fx_top, 17, 5, 25, 5, RED_HI)
+            line(fx_top, 21, 1, 21, 9, RED_HI)
+            ellipse(fx_top, 21, 5, 1.2, 1.2, WHITE_PURE)
         else:
             line(body, 12 + lean, 15 + bob, 16 + lean, 16 + bob, dark, 3)
             line(body, 19 + lean, 15 + bob, 23 + lean, 14 + bob, dark_hi, 2)
@@ -893,12 +906,13 @@ def draw_enemy_32(kind: str, pose: str) -> Image.Image:
         px(fx, 6, 12, WHITE_PURE)
 
     outlined = add_outline(body, INK)
-    return composite_above(fx, outlined)
+    return composite_above(composite_above(fx, outlined), fx_top)
 
 
 def draw_boss_48(kind: str, pose: str) -> Image.Image:
     body = new_canvas(48, 48)
     fx = new_canvas(48, 48)
+    fx_top = new_canvas(48, 48)
     bob = 1 if pose == "run2" else 0
 
     if pose == "die":
@@ -971,8 +985,6 @@ def draw_boss_48(kind: str, pose: str) -> Image.Image:
         elif pose == "windup":
             line(body, 16, 20, 6, 36, WOOD_2, 2)
             poly(body, [(4, 32), (8, 41), (12, 34)], hx("#E4F1FF"))
-            ellipse(fx, 24, 6, 4, 4, RED_HI)
-            px(fx, 24, 6, WHITE_PURE)
         else:
             line(body, 32 + lean, 38, 35 + lean, 5, WOOD_2, 2)
             poly(body, [(32 + lean, 12), (36 + lean, 1), (39 + lean, 11)], hx("#E4F1FF"))
@@ -1073,13 +1085,17 @@ def draw_boss_48(kind: str, pose: str) -> Image.Image:
         line(body, 22 + lean, 16 + bob, 26 + lean, 16 + bob, INK_SOFT)
 
     if pose == "windup":
-        ellipse(fx, 24, 6, 4.5, 4.5, GOLD_HI if not kind == "baekho_p2" else CYAN_HI)
-        px(fx, 24, 6, WHITE_PURE)
+        gleam_c = RED_HI if kind == "guarda_real" else (CYAN_HI if kind == "baekho_p2" else GOLD_HI)
+        gx, gy = (30, 5) if kind == "guarda_real" else (24, 5)
+        ellipse(fx_top, gx, gy, 3.8, 3.8, gleam_c)
+        line(fx_top, gx - 7, gy, gx + 7, gy, gleam_c, 1)
+        line(fx_top, gx, max(0, gy - 5), gx, gy + 7, gleam_c, 1)
+        ellipse(fx_top, gx, gy, 1.8, 1.8, WHITE_PURE)
     if pose == "hurt":
-        px(fx, 38, 12, GOLD_HI)
-        px(fx, 10, 14, WHITE_PURE)
+        px(fx_top, 38, 12, GOLD_HI)
+        px(fx_top, 10, 14, WHITE_PURE)
 
-    return composite_above(fx, add_outline(body, INK))
+    return composite_above(composite_above(fx, add_outline(body, INK)), fx_top)
 
 
 def generate_enemies_sheet() -> Dict:
@@ -2214,13 +2230,8 @@ def _bgm_korea() -> List[float]:
                 nz = rng.uniform(-1.0, 1.0)
                 out[idx] += (nz * 0.18 + _pulse(1400.0 * lt, 0.5) * 0.07) * math.exp(-lt * 55.0)
 
-    # Light saturation + seamless loop edge polish
-    samples = [_soft_clip(x) for x in out]
-    fade = 64
-    for i in range(fade):
-        w = i / fade
-        samples[i] = samples[i] * w + samples[-fade + i] * (1.0 - w)
-    return samples
+    # Light saturation; envelopes already wrap cleanly via (start + j) % n
+    return [_soft_clip(x) for x in out]
 
 
 def generate_audio() -> None:
