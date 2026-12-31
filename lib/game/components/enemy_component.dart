@@ -88,7 +88,8 @@ class EnemyComponent extends PositionComponent {
     var frame = atlas?.enemyFrame(entityKey, frameKey);
     // Handle asymmetric boss frames safely (`baekho_p1` lacks `die`; `baekho_p2` lacks `hurt`).
     if (frame == null && enemy.type == EnemyType.graoMestreBaekho) {
-      frame = atlas?.enemyFrame('baekho_p2', frameKey) ??
+      frame =
+          atlas?.enemyFrame('baekho_p2', frameKey) ??
           atlas?.enemyFrame('baekho_p1', frameKey) ??
           atlas?.enemyFrame('baekho_p2', 'idle');
     }
@@ -221,7 +222,19 @@ class EnemyComponent extends PositionComponent {
     if (enemy.isDummy) {
       final combo = getDummyCombo?.call() ?? 0;
       final dps = getDummyDps?.call() ?? 0.0;
-      if (combo > 0 || dps > 0.0) {
+      if (combo <= 0 && dps <= 0.0) {
+        final mp = YSorterPropComponent.microLabelPainter('Treino');
+        final bg = Rect.fromCenter(
+          center: Offset(0, headY - 6),
+          width: mp.width + 6,
+          height: mp.height + 2,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(bg, const Radius.circular(2)),
+          Paint()..color = GameConstants.uiLacquer.withValues(alpha: 0.7),
+        );
+        mp.paint(canvas, Offset(-mp.width * 0.5, bg.top + 1));
+      } else {
         final label = '$combo HITS · ${dps.toStringAsFixed(0)} DPS';
         final painter = TextPainter(
           text: TextSpan(
@@ -244,10 +257,7 @@ class EnemyComponent extends PositionComponent {
           RRect.fromRectAndRadius(bg, const Radius.circular(3)),
           Paint()..color = GameConstants.uiLacquer,
         );
-        painter.paint(
-          canvas,
-          Offset(-painter.width * 0.5, bg.top + 2),
-        );
+        painter.paint(canvas, Offset(-painter.width * 0.5, bg.top + 2));
       }
     }
   }
@@ -265,7 +275,7 @@ class EnemyComponent extends PositionComponent {
             EnemyAIState.chase =>
               enemy.velocity.length2 > 1.0 ? runFrame : 'idle',
             _ => enemy.hitFlashTimer > 0 ? 'hurt' : 'idle',
-          }
+          },
         );
 
       case EnemyType.arqueiroEspiritual:
@@ -278,7 +288,7 @@ class EnemyComponent extends PositionComponent {
             EnemyAIState.chase =>
               enemy.velocity.length2 > 1.0 ? runFrame : 'idle',
             _ => enemy.hitFlashTimer > 0 ? 'hurt' : 'idle',
-          }
+          },
         );
 
       case EnemyType.mongeEscudo:
@@ -291,7 +301,7 @@ class EnemyComponent extends PositionComponent {
             EnemyAIState.chase =>
               enemy.velocity.length2 > 1.0 ? runFrame : 'guard',
             _ => enemy.hitFlashTimer > 0 ? 'hurt' : 'guard',
-          }
+          },
         );
 
       case EnemyType.assassinoBambu:
@@ -304,7 +314,7 @@ class EnemyComponent extends PositionComponent {
             EnemyAIState.chase =>
               enemy.velocity.length2 > 1.0 ? runFrame : 'idle',
             _ => enemy.hitFlashTimer > 0 ? 'hurt' : 'idle',
-          }
+          },
         );
 
       case EnemyType.bonecoTreino:
@@ -326,7 +336,7 @@ class EnemyComponent extends PositionComponent {
             EnemyAIState.chase =>
               enemy.velocity.length2 > 1.0 ? runFrame : 'idle',
             _ => enemy.hitFlashTimer > 0 ? 'hurt' : 'idle',
-          }
+          },
         );
 
       case EnemyType.graoMestreBaekho:
@@ -352,7 +362,7 @@ class EnemyComponent extends PositionComponent {
             EnemyAIState.chase =>
               enemy.velocity.length2 > 1.0 ? runFrame : 'idle',
             _ => 'idle',
-          }
+          },
         );
 
       case EnemyType.baekhoClone:
@@ -365,7 +375,7 @@ class EnemyComponent extends PositionComponent {
             EnemyAIState.chase =>
               enemy.velocity.length2 > 1.0 ? runFrame : 'idle',
             _ => 'idle',
-          }
+          },
         );
     }
   }
@@ -374,9 +384,7 @@ class EnemyComponent extends PositionComponent {
     final s = 14.0 * scale;
     final color = enemy.isBoss
         ? GameConstants.taegeukCrimson
-        : (enemy.isDummy
-            ? const Color(0xFFB38652)
-            : GameConstants.inkBlack);
+        : (enemy.isDummy ? const Color(0xFFB38652) : GameConstants.inkBlack);
     canvas.drawRect(
       Rect.fromLTWH(-s * 0.5, -s * 1.6, s, s * 1.6),
       Paint()..color = color.withValues(alpha: opacity),
@@ -432,7 +440,9 @@ class TelegraphRenderer extends Component {
             Offset(tg.origin.x, tg.origin.y),
             Offset(tg.target.x, tg.target.y),
             Paint()
-              ..color = GameConstants.dobokWhite.withValues(alpha: 0.45 + 0.45 * p)
+              ..color = GameConstants.dobokWhite.withValues(
+                alpha: 0.45 + 0.45 * p,
+              )
               ..strokeWidth = 1.2,
           );
 

@@ -4,6 +4,8 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 import 'package:flame/extensions.dart';
+import 'package:flutter/painting.dart'
+    show FontWeight, Shadow, TextDirection, TextPainter, TextSpan, TextStyle;
 
 import '../../core/constants.dart';
 import '../../models/boon.dart';
@@ -153,11 +155,14 @@ class PixelAtlas {
     }
 
     final heroMap = <String, AtlasFrame>{};
-    final heroRaw = (root['hero_sheet'] as Map<String, dynamic>)['frames']
-        as Map<String, dynamic>;
+    final heroRaw =
+        (root['hero_sheet'] as Map<String, dynamic>)['frames']
+            as Map<String, dynamic>;
     for (final entry in heroRaw.entries) {
-      heroMap[entry.key] =
-          parseFrame(heroImage, entry.value as Map<String, dynamic>);
+      heroMap[entry.key] = parseFrame(
+        heroImage,
+        entry.value as Map<String, dynamic>,
+      );
     }
 
     final beltMap = <String, AtlasFrame>{};
@@ -165,8 +170,10 @@ class PixelAtlas {
         (root['hero_belt_overlay'] as Map<String, dynamic>)['frames']
             as Map<String, dynamic>;
     for (final entry in beltRaw.entries) {
-      beltMap[entry.key] =
-          parseFrame(beltOverlayImage, entry.value as Map<String, dynamic>);
+      beltMap[entry.key] = parseFrame(
+        beltOverlayImage,
+        entry.value as Map<String, dynamic>,
+      );
     }
 
     // Parse enemies_sheet strictly via absolute x, y, w, h coordinates because
@@ -176,8 +183,9 @@ class PixelAtlas {
         (root['enemies_sheet'] as Map<String, dynamic>)['entities']
             as Map<String, dynamic>;
     for (final entityEntry in entitiesRaw.entries) {
-      final framesRaw = (entityEntry.value as Map<String, dynamic>)['frames']
-          as Map<String, dynamic>;
+      final framesRaw =
+          (entityEntry.value as Map<String, dynamic>)['frames']
+              as Map<String, dynamic>;
       final frames = <String, AtlasFrame>{};
       for (final frameEntry in framesRaw.entries) {
         frames[frameEntry.key] = parseFrame(
@@ -193,8 +201,10 @@ class PixelAtlas {
         (root['tiles_and_props'] as Map<String, dynamic>)['regions']
             as Map<String, dynamic>;
     for (final entry in regionsRaw.entries) {
-      regionsMap[entry.key] =
-          parseFrame(tilesAndPropsImage, entry.value as Map<String, dynamic>);
+      regionsMap[entry.key] = parseFrame(
+        tilesAndPropsImage,
+        entry.value as Map<String, dynamic>,
+      );
     }
 
     return PixelAtlas._(
@@ -244,7 +254,34 @@ class YSorterPropComponent extends PositionComponent {
     this.isOpen = false,
     this.isHighlighted = false,
     this.showSolidShadow = false,
+    this.microLabel,
   }) : super(position: position.clone());
+
+  /// Short always-visible landmark label (hidden while the interact pill shows).
+  final String? microLabel;
+  static final Map<String, TextPainter> _microLabelCache = {};
+
+  static TextPainter microLabelPainter(String text, {Color? color}) {
+    final key = '$text|${color?.toARGB32() ?? 0}';
+    return _microLabelCache.putIfAbsent(
+      key,
+      () => TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            color: color ?? GameConstants.dobokWhite,
+            fontSize: 6.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.4,
+            shadows: const [
+              Shadow(color: GameConstants.inkBlack, offset: Offset(0.8, 0.8)),
+            ],
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(),
+    );
+  }
 
   final ArenaPropKind kind;
   final PixelAtlas? atlas;
@@ -270,8 +307,12 @@ class YSorterPropComponent extends PositionComponent {
 
     // Ground contact shadow anchored under the prop's feet.
     final shadowRx = switch (kind) {
-      ArenaPropKind.gate || ArenaPropKind.portalTaegeuk || ArenaPropKind.teaStall => 24.0,
-      ArenaPropKind.altarBelts || ArenaPropKind.recordsBoard || ArenaPropKind.shrineStone => 17.0,
+      ArenaPropKind.gate ||
+      ArenaPropKind.portalTaegeuk ||
+      ArenaPropKind.teaStall => 24.0,
+      ArenaPropKind.altarBelts ||
+      ArenaPropKind.recordsBoard ||
+      ArenaPropKind.shrineStone => 17.0,
       ArenaPropKind.pillar || ArenaPropKind.bambooCluster => 14.0,
       _ => 10.0,
     };
@@ -283,6 +324,20 @@ class YSorterPropComponent extends PositionComponent {
       ),
       Paint()..color = const Color(0x59141824),
     );
+
+    if (microLabel != null && !isHighlighted) {
+      final mp = microLabelPainter(microLabel!);
+      final bg = Rect.fromCenter(
+        center: const Offset(0, 9),
+        width: mp.width + 6,
+        height: mp.height + 2,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(bg, const Radius.circular(2)),
+        Paint()..color = GameConstants.uiLacquer.withValues(alpha: 0.7),
+      );
+      mp.paint(canvas, Offset(-mp.width * 0.5, bg.top + 1));
+    }
 
     if (isHighlighted) {
       final pulse = 0.55 + 0.35 * sin(_animTime * 6.0);
@@ -306,8 +361,7 @@ class YSorterPropComponent extends PositionComponent {
       ArenaPropKind.lanternBlue =>
         frameToggle == 0 ? 'lantern_blue_0' : 'lantern_blue_1',
       ArenaPropKind.brazier => frameToggle == 0 ? 'brazier_0' : 'brazier_1',
-      ArenaPropKind.jangseung =>
-        variant.isEven ? 'jangseung_0' : 'jangseung_1',
+      ArenaPropKind.jangseung => variant.isEven ? 'jangseung_0' : 'jangseung_1',
       ArenaPropKind.bambooCluster =>
         variant.isEven ? 'bamboo_cluster_0' : 'bamboo_cluster_1',
       ArenaPropKind.altarBelts => 'altar_belts',
@@ -371,12 +425,12 @@ class YSorterPropComponent extends PositionComponent {
     final bobY = -56.0 + sin(_animTime * 3.8 + variant) * 2.2;
     final crestKey = switch (door.rewardType) {
       DoorRewardType.trigramBoon => switch (door.trigram) {
-          Trigram.geon => 'trigram_geon',
-          Trigram.ri => 'trigram_ri',
-          Trigram.gam => 'trigram_gam',
-          Trigram.gon => 'trigram_gon',
-          null => 'trigram_geon',
-        },
+        Trigram.geon => 'trigram_geon',
+        Trigram.ri => 'trigram_ri',
+        Trigram.gam => 'trigram_gam',
+        Trigram.gon => 'trigram_gon',
+        null => 'trigram_geon',
+      },
       DoorRewardType.ginsengTea => 'icon_ginseng',
       DoorRewardType.won => 'icon_won',
       DoorRewardType.insignias => 'icon_insignia',
@@ -385,7 +439,8 @@ class YSorterPropComponent extends PositionComponent {
       DoorRewardType.finalBoss => 'trigram_ri',
     };
 
-    final badgeColor = door.trigram?.color ??
+    final badgeColor =
+        door.trigram?.color ??
         switch (door.rewardType) {
           DoorRewardType.ginsengTea => GameConstants.dancheongJade,
           DoorRewardType.won => GameConstants.imperialGold,
@@ -472,16 +527,16 @@ class ArenaFloorRenderer extends PositionComponent {
     final (floorPrefix, wallPrefix, trimPrefix) = switch (biome) {
       Biome.dojang => ('dojang_wood_', 'dojang_wall_', 'dojang_trim_'),
       Biome.hanokCourtyard => (
-          'hanok_terracotta_',
-          'hanok_wall_',
-          'hanok_edge_'
-        ),
+        'hanok_terracotta_',
+        'hanok_wall_',
+        'hanok_edge_',
+      ),
       Biome.bambooForest => ('bamboo_moss_', 'bamboo_wall_', 'bamboo_dirt_'),
       Biome.mountainTemple => (
-          'mountain_slate_',
-          'mountain_wall_',
-          'mountain_frost_'
-        ),
+        'mountain_slate_',
+        'mountain_wall_',
+        'mountain_frost_',
+      ),
     };
 
     const tileSize = 16.0;
@@ -496,8 +551,13 @@ class ArenaFloorRenderer extends PositionComponent {
         final cx = x + tileSize * 0.5;
         final cy = y + tileSize * 0.5;
         final insidePlay = play.contains(Offset(cx, cy));
-        final onTopWallBand = cy < play.top && cy >= play.top - 48.0 && cx >= play.left - 16.0 && cx <= play.right + 16.0;
-        final onSideOrBottomBorder = !insidePlay &&
+        final onTopWallBand =
+            cy < play.top &&
+            cy >= play.top - 48.0 &&
+            cx >= play.left - 16.0 &&
+            cx <= play.right + 16.0;
+        final onSideOrBottomBorder =
+            !insidePlay &&
             cx >= play.left - 16.0 &&
             cx <= play.right + 16.0 &&
             cy >= play.top - 16.0 &&
@@ -539,18 +599,27 @@ class ArenaFloorRenderer extends PositionComponent {
 
     // 3. Traditional Dancheong cornice / Hanok roof edge above the north wall.
     final northBorderY = (play.top - 44.0).roundToDouble();
-    for (var x = (play.left - 16.0).roundToDouble();
-        x < play.right + 16.0;
-        x += 32.0) {
+    for (
+      var x = (play.left - 16.0).roundToDouble();
+      x < play.right + 16.0;
+      x += 32.0
+    ) {
       final isCorner = x <= play.left - 16.0 || x + 32.0 >= play.right + 16.0;
-      final roofKey = (biome == Biome.hanokCourtyard || biome == Biome.mountainTemple)
+      final roofKey =
+          (biome == Biome.hanokCourtyard || biome == Biome.mountainTemple)
           ? (isCorner ? 'hanok_roof_corner' : 'hanok_roof_tile')
           : ((x ~/ 32).isEven ? 'dancheong_border_h0' : 'dancheong_border_h1');
-      atlas?.region(roofKey)?.drawInRect(
+      atlas
+          ?.region(roofKey)
+          ?.drawInRect(
             canvas,
             Rect.fromLTWH(x, northBorderY - 12.0, 32.0, 16.0),
           );
-      atlas?.region((x ~/ 32).isEven ? 'dancheong_border_h0' : 'dancheong_border_h1')?.drawInRect(
+      atlas
+          ?.region(
+            (x ~/ 32).isEven ? 'dancheong_border_h0' : 'dancheong_border_h1',
+          )
+          ?.drawInRect(
             canvas,
             Rect.fromLTWH(x, northBorderY + 4.0, 32.0, 16.0),
           );
@@ -567,10 +636,11 @@ class ArenaFloorRenderer extends PositionComponent {
     canvas.drawRect(
       play.deflate(2.0),
       Paint()
-        ..color = (biome == Biome.bambooForest
-                ? GameConstants.dancheongJade
-                : GameConstants.imperialGold)
-            .withValues(alpha: 0.45)
+        ..color =
+            (biome == Biome.bambooForest
+                    ? GameConstants.dancheongJade
+                    : GameConstants.imperialGold)
+                .withValues(alpha: 0.45)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.0,
     );
@@ -598,11 +668,15 @@ class ArenaFloorRenderer extends PositionComponent {
     // 6. North wall decorative calligraphy banners in Dojang and Hanok.
     if (biome == Biome.dojang || biome == Biome.hanokCourtyard) {
       final bannerY = play.top - 36.0;
-      atlas?.region('calligraphy_banner_red')?.drawInRect(
+      atlas
+          ?.region('calligraphy_banner_red')
+          ?.drawInRect(
             canvas,
             Rect.fromLTWH(play.left + 32.0, bannerY, 16.0, 32.0),
           );
-      atlas?.region('calligraphy_banner_blue')?.drawInRect(
+      atlas
+          ?.region('calligraphy_banner_blue')
+          ?.drawInRect(
             canvas,
             Rect.fromLTWH(play.right - 48.0, bannerY, 16.0, 32.0),
           );
@@ -611,11 +685,15 @@ class ArenaFloorRenderer extends PositionComponent {
     // 7. Pulsing outer side bamboo groves for Bamboo Forest ambiance.
     if (biome == Biome.bambooForest) {
       for (var y = 32.0; y < bounds.outerHeight - 16.0; y += 44.0) {
-        atlas?.region('bamboo_stalk')?.drawInRect(
+        atlas
+            ?.region('bamboo_stalk')
+            ?.drawInRect(
               canvas,
               Rect.fromLTWH(play.left - 34.0, y, 16.0, 48.0),
             );
-        atlas?.region('bamboo_stalk')?.drawInRect(
+        atlas
+            ?.region('bamboo_stalk')
+            ?.drawInRect(
               canvas,
               Rect.fromLTWH(play.right + 18.0, y, 16.0, 48.0),
             );
@@ -624,11 +702,15 @@ class ArenaFloorRenderer extends PositionComponent {
 
     // 8. Mountain Temple frost corner eaves.
     if (biome == Biome.mountainTemple) {
-      atlas?.region('dancheong_eave_0')?.drawInRect(
+      atlas
+          ?.region('dancheong_eave_0')
+          ?.drawInRect(
             canvas,
             Rect.fromLTWH(play.left - 24.0, play.top - 52.0, 32.0, 32.0),
           );
-      atlas?.region('dancheong_eave_1')?.drawInRect(
+      atlas
+          ?.region('dancheong_eave_1')
+          ?.drawInRect(
             canvas,
             Rect.fromLTWH(play.right - 8.0, play.top - 52.0, 32.0, 32.0),
           );
@@ -676,8 +758,8 @@ class ArenaFloorRenderer extends PositionComponent {
           ..color = spikesActive
               ? GameConstants.taegeukCrimson
               : (spikesWarning
-                  ? GameConstants.imperialGold
-                  : GameConstants.inkBlack.withValues(alpha: 0.5))
+                    ? GameConstants.imperialGold
+                    : GameConstants.inkBlack.withValues(alpha: 0.5))
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.0,
       );

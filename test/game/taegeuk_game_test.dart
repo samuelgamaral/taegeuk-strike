@@ -18,26 +18,37 @@ import 'package:taegeuk_strike/simulation/room_director.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<StorageService> createStorage([Map<String, Object> seed = const {}]) async {
+  Future<StorageService> createStorage([
+    Map<String, Object> seed = const {},
+  ]) async {
     SharedPreferences.setMockInitialValues(seed);
     final prefs = await SharedPreferences.getInstance();
     return StorageService(prefs);
   }
 
   group('TaegeukGame.computeVisibleWorldSize (Review Focus #5)', () {
-    test('returns exact full-bleed 270px-tall dimensions for 16:9, 20:9, and 21:9', () {
-      final size16x9 = TaegeukGame.computeVisibleWorldSize(Vector2(1920, 1080));
-      expect(size16x9.x, closeTo(480.0, 0.001));
-      expect(size16x9.y, closeTo(270.0, 0.001));
+    test(
+      'returns exact full-bleed 270px-tall dimensions for 16:9, 20:9, and 21:9',
+      () {
+        final size16x9 = TaegeukGame.computeVisibleWorldSize(
+          Vector2(1920, 1080),
+        );
+        expect(size16x9.x, closeTo(480.0, 0.001));
+        expect(size16x9.y, closeTo(270.0, 0.001));
 
-      final size20x9 = TaegeukGame.computeVisibleWorldSize(Vector2(2400, 1080));
-      expect(size20x9.x, closeTo(600.0, 0.001));
-      expect(size20x9.y, closeTo(270.0, 0.001));
+        final size20x9 = TaegeukGame.computeVisibleWorldSize(
+          Vector2(2400, 1080),
+        );
+        expect(size20x9.x, closeTo(600.0, 0.001));
+        expect(size20x9.y, closeTo(270.0, 0.001));
 
-      final size21x9 = TaegeukGame.computeVisibleWorldSize(Vector2(2520, 1080));
-      expect(size21x9.x, closeTo(630.0, 0.001));
-      expect(size21x9.y, closeTo(270.0, 0.001));
-    });
+        final size21x9 = TaegeukGame.computeVisibleWorldSize(
+          Vector2(2520, 1080),
+        );
+        expect(size21x9.x, closeTo(630.0, 0.001));
+        expect(size21x9.y, closeTo(270.0, 0.001));
+      },
+    );
 
     test('guards non-positive viewports and clamps extreme ultrawide inside 680x420', () {
       final fallback = TaegeukGame.computeVisibleWorldSize(Vector2.zero());
@@ -49,36 +60,61 @@ void main() {
       expect(extreme.y, equals(270.0));
     });
 
-    test('every biome arena artwork covers the full 21:9 camera with zero void', () {
-      final ultrawide = TaegeukGame.computeVisibleWorldSize(Vector2(2520, 1080));
-      for (final biome in Biome.values) {
-        for (final isBoss in [false, true]) {
-          final bounds = ArenaLayouts.forBiome(biome, isBossRoom: isBoss);
-          expect(bounds.outerWidth, greaterThanOrEqualTo(680.0));
-          expect(bounds.outerHeight, greaterThanOrEqualTo(420.0));
-          expect(bounds.outerWidth, greaterThanOrEqualTo(ultrawide.x));
-          expect(bounds.outerHeight, greaterThanOrEqualTo(ultrawide.y));
+    test(
+      'every biome arena artwork covers the full 21:9 camera with zero void',
+      () {
+        final ultrawide = TaegeukGame.computeVisibleWorldSize(
+          Vector2(2520, 1080),
+        );
+        for (final biome in Biome.values) {
+          for (final isBoss in [false, true]) {
+            final bounds = ArenaLayouts.forBiome(biome, isBossRoom: isBoss);
+            expect(bounds.outerWidth, greaterThanOrEqualTo(680.0));
+            expect(bounds.outerHeight, greaterThanOrEqualTo(420.0));
+            expect(bounds.outerWidth, greaterThanOrEqualTo(ultrawide.x));
+            expect(bounds.outerHeight, greaterThanOrEqualTo(ultrawide.y));
+          }
         }
-      }
-    });
+      },
+    );
   });
 
   group('TaegeukGame lifecycle & room-boundary checkpoints', () {
-    test('initializes in Dojang with training dummy and title overlay in testMode', () async {
+    test(
+      'initializes in Dojang with training dummy and title overlay in testMode',
+      () async {
+        final storage = await createStorage();
+        final game = TaegeukGame(storage: storage, testMode: true, seed: 123);
+        await game.onLoad();
+
+        expect(game.inDojang, isTrue);
+        expect(game.overlayNotifier.value, GameOverlayState.title);
+        expect(game.enemies.length, 1);
+        expect(game.enemies.first.isDummy, isTrue);
+        expect(game.hudNotifier.value.inDojang, isTrue);
+        expect(game.hudNotifier.value.hasSavedRun, isFalse);
+
+        game.enterDojang();
+        expect(game.overlayNotifier.value, GameOverlayState.playing);
+        expect(game.inDojang, isTrue);
+      },
+    );
+
+    test('closeOverlay restores previous overlay (Title->records->title, Dojang->records->playing)', () async {
       final storage = await createStorage();
       final game = TaegeukGame(storage: storage, testMode: true, seed: 123);
       await game.onLoad();
-
-      expect(game.inDojang, isTrue);
       expect(game.overlayNotifier.value, GameOverlayState.title);
-      expect(game.enemies.length, 1);
-      expect(game.enemies.first.isDummy, isTrue);
-      expect(game.hudNotifier.value.inDojang, isTrue);
-      expect(game.hudNotifier.value.hasSavedRun, isFalse);
+
+      game.openOverlay(GameOverlayState.records);
+      expect(game.overlayNotifier.value, GameOverlayState.records);
+      game.closeOverlay();
+      expect(game.overlayNotifier.value, GameOverlayState.title);
 
       game.enterDojang();
+      game.openOverlay(GameOverlayState.records);
+      game.closeOverlay();
       expect(game.overlayNotifier.value, GameOverlayState.playing);
-      expect(game.inDojang, isTrue);
     });
 
     test('startNewRun transitions to Room 1, saves checkpoint, and continueSavedRun restores it', () async {
@@ -174,94 +210,105 @@ void main() {
       expect(game.hudNotifier.value.maxDashCharges, 2);
     });
 
-    test('buyShopItem grants +12 Insignias in Room 5 and +18 in Room 8', () async {
-      for (final (roomIndex, expectedGain) in [(5, 12), (8, 18)]) {
-        final stock = RoomDirector.generateShopStock(roomIndex, Random(1));
-        final insigniaItem =
-            stock.firstWhere((item) => item.kind == ShopItemKind.insignia);
-        expect(insigniaItem.description, contains('+$expectedGain'));
+    test(
+      'buyShopItem grants +12 Insignias in Room 5 and +18 in Room 8',
+      () async {
+        for (final (roomIndex, expectedGain) in [(5, 12), (8, 18)]) {
+          final stock = RoomDirector.generateShopStock(roomIndex, Random(1));
+          final insigniaItem = stock.firstWhere(
+            (item) => item.kind == ShopItemKind.insignia,
+          );
+          expect(insigniaItem.description, contains('+$expectedGain'));
 
+          final storage = await createStorage();
+          await storage.saveActiveRun(
+            RunState(
+              roomIndex: roomIndex,
+              biome: RoomDirector.biomeForRoom(roomIndex),
+              roomType: RoomDirector.roomTypeForRoom(roomIndex),
+              hp: 100,
+              maxHp: 100,
+              revivesLeft: 0,
+              won: 250,
+              shopItems: stock,
+              roomCleared: true,
+              seed: 9,
+            ),
+          );
+
+          final game = TaegeukGame(storage: storage, testMode: true, seed: 9);
+          await game.onLoad();
+          expect(game.continueSavedRun(), isTrue);
+          final before = game.meta.insignias;
+          expect(game.buyShopItem(insigniaItem), isTrue);
+          await Future<void>.delayed(Duration.zero);
+
+          expect(game.meta.insignias, before + expectedGain);
+          expect(storage.loadMeta().insignias, before + expectedGain);
+        }
+      },
+    );
+
+    test(
+      'PixelAtlas reads absolute boss y coordinates from atlas_manifest.json',
+      () async {
+        final manifest = await File('assets/images/atlas_manifest.json')
+            .readAsString();
+        final recorder = PictureRecorder();
+        Canvas(recorder);
+        final dummyImg = recorder.endRecording().toImageSync(1, 1);
+
+        final atlas = PixelAtlas.parse(
+          heroImage: dummyImg,
+          beltOverlayImage: dummyImg,
+          enemiesImage: dummyImg,
+          tilesAndPropsImage: dummyImg,
+          manifestJson: manifest,
+        );
+
+        expect(atlas.enemyFrame('guarda_real', 'idle')!.srcRect.top, 160.0);
+        expect(atlas.enemyFrame('baekho_p1', 'idle')!.srcRect.top, 208.0);
+        expect(atlas.enemyFrame('baekho_p2', 'idle')!.srcRect.top, 256.0);
+        dummyImg.dispose();
+      },
+    );
+
+    test(
+      'Ginseng Tea +25 Max HP is preserved when picking fonteDaMontanha (+15%)',
+      () async {
         final storage = await createStorage();
         await storage.saveActiveRun(
           RunState(
-            roomIndex: roomIndex,
-            biome: RoomDirector.biomeForRoom(roomIndex),
-            roomType: RoomDirector.roomTypeForRoom(roomIndex),
-            hp: 100,
-            maxHp: 100,
+            roomIndex: 2,
+            biome: Biome.hanokCourtyard,
+            roomType: RoomType.combat,
+            hp: 125,
+            maxHp: 125,
             revivesLeft: 0,
-            won: 250,
-            shopItems: stock,
-            roomCleared: true,
-            seed: 9,
+            seed: 11,
+            pendingBoonTrigram: Trigram.gam,
           ),
         );
 
-        final game = TaegeukGame(storage: storage, testMode: true, seed: 9);
+        final game = TaegeukGame(storage: storage, testMode: true, seed: 11);
         await game.onLoad();
         expect(game.continueSavedRun(), isTrue);
-        final before = game.meta.insignias;
-        expect(game.buyShopItem(insigniaItem), isTrue);
+
+        game.selectBoonOffer(
+          const BoonOffer.newBoon(
+            boonId: BoonId.fonteDaMontanha,
+            rarity: BoonRarity.common,
+          ),
+        );
         await Future<void>.delayed(Duration.zero);
 
-        expect(game.meta.insignias, before + expectedGain);
-        expect(storage.loadMeta().insignias, before + expectedGain);
-      }
-    });
-
-    test('PixelAtlas reads absolute boss y coordinates from atlas_manifest.json', () async {
-      final manifest = await File('assets/images/atlas_manifest.json').readAsString();
-      final recorder = PictureRecorder();
-      Canvas(recorder);
-      final dummyImg = recorder.endRecording().toImageSync(1, 1);
-
-      final atlas = PixelAtlas.parse(
-        heroImage: dummyImg,
-        beltOverlayImage: dummyImg,
-        enemiesImage: dummyImg,
-        tilesAndPropsImage: dummyImg,
-        manifestJson: manifest,
-      );
-
-      expect(atlas.enemyFrame('guarda_real', 'idle')!.srcRect.top, 160.0);
-      expect(atlas.enemyFrame('baekho_p1', 'idle')!.srcRect.top, 208.0);
-      expect(atlas.enemyFrame('baekho_p2', 'idle')!.srcRect.top, 256.0);
-      dummyImg.dispose();
-    });
-
-    test('Ginseng Tea +25 Max HP is preserved when picking fonteDaMontanha (+15%)', () async {
-      final storage = await createStorage();
-      await storage.saveActiveRun(
-        RunState(
-          roomIndex: 2,
-          biome: Biome.hanokCourtyard,
-          roomType: RoomType.combat,
-          hp: 125,
-          maxHp: 125,
-          revivesLeft: 0,
-          seed: 11,
-          pendingBoonTrigram: Trigram.gam,
-        ),
-      );
-
-      final game = TaegeukGame(storage: storage, testMode: true, seed: 11);
-      await game.onLoad();
-      expect(game.continueSavedRun(), isTrue);
-
-      game.selectBoonOffer(
-        const BoonOffer.newBoon(
-          boonId: BoonId.fonteDaMontanha,
-          rarity: BoonRarity.common,
-        ),
-      );
-      await Future<void>.delayed(Duration.zero);
-
-      // Base 100 * 1.15 = 115, plus preserved Ginseng +25 = 140.
-      expect(game.activeRun!.maxHp, 140);
-      expect(game.activeRun!.hp, 140);
-      expect(storage.loadActiveRun()!.maxHp, 140);
-      expect(storage.loadActiveRun()!.hp, 140);
-    });
+        // Base 100 * 1.15 = 115, plus preserved Ginseng +25 = 140.
+        expect(game.activeRun!.maxHp, 140);
+        expect(game.activeRun!.hp, 140);
+        expect(storage.loadActiveRun()!.maxHp, 140);
+        expect(storage.loadActiveRun()!.hp, 140);
+      },
+    );
 
     test('espiritoIndomavel revives twice to 40% HP, lethal hit ends run, and post-defeat onAppPaused does not re-save', () async {
       final storage = await createStorage();
@@ -404,13 +451,21 @@ void main() {
           seed: 44,
         ),
       );
-      final sGame1 = TaegeukGame(storage: storageSanctuary, testMode: true, seed: 44);
+      final sGame1 = TaegeukGame(
+        storage: storageSanctuary,
+        testMode: true,
+        seed: 44,
+      );
       await sGame1.onLoad();
       expect(sGame1.continueSavedRun(), isTrue);
       // Walk to shrine (center + (78, -16))
       final shrinePos = sGame1.currentArena.center + Vector2(78, -16);
       sGame1.setMoveVector((shrinePos - sGame1.playerPosition).normalized());
-      for (var i = 0; i < 60 && sGame1.hudNotifier.value.interactZone != DojangZone.sanctuary; i++) {
+      for (
+        var i = 0;
+        i < 60 && sGame1.hudNotifier.value.interactZone != DojangZone.sanctuary;
+        i++
+      ) {
         sGame1.update(0.04);
       }
       expect(sGame1.hudNotifier.value.interactZone, DojangZone.sanctuary);
@@ -419,21 +474,30 @@ void main() {
       expect(sGame1.activeRun!.hp, 80);
       expect(storageSanctuary.loadActiveRun()!.sanctuaryHealed, isTrue);
 
-      final sGame2 = TaegeukGame(storage: storageSanctuary, testMode: true, seed: 44);
+      final sGame2 = TaegeukGame(
+        storage: storageSanctuary,
+        testMode: true,
+        seed: 44,
+      );
       await sGame2.onLoad();
       expect(sGame2.continueSavedRun(), isTrue);
       sGame2.setMoveVector((shrinePos - sGame2.playerPosition).normalized());
       for (var i = 0; i < 60; i++) {
         sGame2.update(0.04);
       }
-      expect(sGame2.hudNotifier.value.interactZone, isNot(DojangZone.sanctuary));
+      expect(
+        sGame2.hudNotifier.value.interactZone,
+        isNot(DojangZone.sanctuary),
+      );
       sGame2.pressInteract();
       expect(sGame2.activeRun!.hp, 80);
 
       // 3. Pending Scroll Upgrade survives merchant buy + save/resume
       final storageScroll = await createStorage();
       final stock = RoomDirector.generateShopStock(5, Random(1));
-      final scrollItem = stock.firstWhere((s) => s.kind == ShopItemKind.scrollUpgrade);
+      final scrollItem = stock.firstWhere(
+        (s) => s.kind == ShopItemKind.scrollUpgrade,
+      );
       await storageScroll.saveActiveRun(
         RunState(
           roomIndex: 5,
@@ -451,7 +515,11 @@ void main() {
           seed: 55,
         ),
       );
-      final mGame1 = TaegeukGame(storage: storageScroll, testMode: true, seed: 55);
+      final mGame1 = TaegeukGame(
+        storage: storageScroll,
+        testMode: true,
+        seed: 55,
+      );
       await mGame1.onLoad();
       expect(mGame1.continueSavedRun(), isTrue);
       expect(mGame1.buyShopItem(scrollItem), isTrue);
@@ -459,7 +527,11 @@ void main() {
       expect(mGame1.overlayNotifier.value, GameOverlayState.scrollUpgrade);
       expect(storageScroll.loadActiveRun()!.pendingScrollUpgrade, isTrue);
 
-      final mGame2 = TaegeukGame(storage: storageScroll, testMode: true, seed: 55);
+      final mGame2 = TaegeukGame(
+        storage: storageScroll,
+        testMode: true,
+        seed: 55,
+      );
       await mGame2.onLoad();
       expect(mGame2.continueSavedRun(), isTrue);
       expect(mGame2.overlayNotifier.value, GameOverlayState.scrollUpgrade);
@@ -469,67 +541,90 @@ void main() {
       expect(storageScroll.loadActiveRun()!.pendingScrollUpgrade, isFalse);
     });
 
-    test('AudioService testMode safely no-ops across all audio and haptic calls', () async {
-      final audio = AudioService(meta: MetaProgress.initial(), testMode: true);
-      await audio.init();
-      for (final sfx in GameSfx.values) {
-        audio.playSfx(sfx);
-      }
-      for (final kind in HapticKind.values) {
-        audio.triggerHaptic(kind);
-      }
-      audio.startBgm();
-      expect(audio.bgmPlaying, isFalse);
-      audio.pauseBgm();
-      audio.resumeBgm();
-      audio.updateMeta(MetaProgress(sfxEnabled: false, musicEnabled: false, hapticsEnabled: false));
-      audio.stopBgm();
-      audio.dispose();
-    });
+    test(
+      'AudioService testMode safely no-ops across all audio and haptic calls',
+      () async {
+        final audio = AudioService(
+          meta: MetaProgress.initial(),
+          testMode: true,
+        );
+        await audio.init();
+        for (final sfx in GameSfx.values) {
+          audio.playSfx(sfx);
+        }
+        for (final kind in HapticKind.values) {
+          audio.triggerHaptic(kind);
+        }
+        audio.startBgm();
+        expect(audio.bgmPlaying, isFalse);
+        audio.pauseBgm();
+        audio.resumeBgm();
+        audio.updateMeta(
+          MetaProgress(
+            sfxEnabled: false,
+            musicEnabled: false,
+            hapticsEnabled: false,
+          ),
+        );
+        audio.stopBgm();
+        audio.dispose();
+      },
+    );
 
-    test('bosses resist knockback more strongly than regular enemies', () async {
-      final storageRegular = await createStorage();
-      final regularGame = TaegeukGame(storage: storageRegular, testMode: true, seed: 70);
-      await regularGame.onLoad();
-      regularGame.startNewRun(seed: 70);
-      final regular = regularGame.enemies.first;
-      for (final other in regularGame.enemies.skip(1)) {
-        other.hp = 0;
-      }
-      final regularStart = regularGame.playerPosition + Vector2(20, 0);
-      regular
-        ..position = regularStart.clone()
-        ..hp = 200
-        ..maxHp = 200;
-      regularGame.pressKick();
-      regularGame.update(0.016);
-      final regularDisplacement = regular.position.distanceTo(regularStart);
-
-      final storageBoss = await createStorage();
-      await storageBoss.saveActiveRun(
-        RunState(
-          roomIndex: 3,
-          biome: Biome.hanokCourtyard,
-          roomType: RoomType.miniBoss,
-          hp: 100,
-          maxHp: 100,
-          revivesLeft: 0,
+    test(
+      'bosses resist knockback more strongly than regular enemies',
+      () async {
+        final storageRegular = await createStorage();
+        final regularGame = TaegeukGame(
+          storage: storageRegular,
+          testMode: true,
           seed: 70,
-        ),
-      );
-      final bossGame = TaegeukGame(storage: storageBoss, testMode: true, seed: 70);
-      await bossGame.onLoad();
-      expect(bossGame.continueSavedRun(), isTrue);
-      final boss = bossGame.enemies.first;
-      final bossStart = bossGame.playerPosition + Vector2(20, 0);
-      boss.position = bossStart.clone();
-      bossGame.pressKick();
-      bossGame.update(0.016);
-      final bossDisplacement = boss.position.distanceTo(bossStart);
+        );
+        await regularGame.onLoad();
+        regularGame.startNewRun(seed: 70);
+        final regular = regularGame.enemies.first;
+        for (final other in regularGame.enemies.skip(1)) {
+          other.hp = 0;
+        }
+        final regularStart = regularGame.playerPosition + Vector2(20, 0);
+        regular
+          ..position = regularStart.clone()
+          ..hp = 200
+          ..maxHp = 200;
+        regularGame.pressKick();
+        regularGame.update(0.016);
+        final regularDisplacement = regular.position.distanceTo(regularStart);
 
-      expect(regularDisplacement, greaterThan(0.0));
-      expect(bossDisplacement, greaterThan(0.0));
-      expect(bossDisplacement, lessThan(regularDisplacement));
-    });
+        final storageBoss = await createStorage();
+        await storageBoss.saveActiveRun(
+          RunState(
+            roomIndex: 3,
+            biome: Biome.hanokCourtyard,
+            roomType: RoomType.miniBoss,
+            hp: 100,
+            maxHp: 100,
+            revivesLeft: 0,
+            seed: 70,
+          ),
+        );
+        final bossGame = TaegeukGame(
+          storage: storageBoss,
+          testMode: true,
+          seed: 70,
+        );
+        await bossGame.onLoad();
+        expect(bossGame.continueSavedRun(), isTrue);
+        final boss = bossGame.enemies.first;
+        final bossStart = bossGame.playerPosition + Vector2(20, 0);
+        boss.position = bossStart.clone();
+        bossGame.pressKick();
+        bossGame.update(0.016);
+        final bossDisplacement = boss.position.distanceTo(bossStart);
+
+        expect(regularDisplacement, greaterThan(0.0));
+        expect(bossDisplacement, greaterThan(0.0));
+        expect(bossDisplacement, lessThan(regularDisplacement));
+      },
+    );
   });
 }

@@ -14,11 +14,7 @@ import '../game/taegeuk_game.dart';
 ///   deliberate pullback so 180° combat reversals flip `stick.x` instantaneously.
 /// - Each right-side thumb-arc button isolates its own `int? _activePointerId`.
 class ControlsOverlay extends StatefulWidget {
-  const ControlsOverlay({
-    super.key,
-    required this.game,
-    required this.hud,
-  });
+  const ControlsOverlay({super.key, required this.game, required this.hud});
 
   final TaegeukGame game;
   final HudSnapshot hud;
@@ -72,8 +68,7 @@ class _ControlsOverlayState extends State<ControlsOverlay>
     if (widget.hud.interactPrompt == null && _interactPointerId != null) {
       _interactPointerId = null;
     }
-    if ((oldWidget.hud.furyGauge >= 100.0) !=
-        (widget.hud.furyGauge >= 100.0)) {
+    if ((oldWidget.hud.furyGauge >= 100.0) != (widget.hud.furyGauge >= 100.0)) {
       _syncFuryPulse();
     }
   }
@@ -120,7 +115,9 @@ class _ControlsOverlayState extends State<ControlsOverlay>
     // Velocity/peak-aware drag recentering: once the thumb pushes past the
     // 52dp rim, pulling back opposite the active direction re-anchors the
     // virtual origin at the peak rim position for instant 180° turnarounds.
-    if (_hasDraggedPastMax && _recenterPivot != null && _lastStickDir != Offset.zero) {
+    if (_hasDraggedPastMax &&
+        _recenterPivot != null &&
+        _lastStickDir != Offset.zero) {
       final pullBack = pos - _recenterPivot!;
       final pullDist = pullBack.distance;
       final alongStick =
@@ -188,10 +185,7 @@ class _ControlsOverlayState extends State<ControlsOverlay>
     const pad = _maxRadius + 8.0;
     final maxX = math.max(pad, zoneSize.width - pad);
     final maxY = math.max(pad, zoneSize.height - pad);
-    return Offset(
-      raw.dx.clamp(pad, maxX),
-      raw.dy.clamp(pad, maxY),
-    );
+    return Offset(raw.dx.clamp(pad, maxX), raw.dy.clamp(pad, maxY));
   }
 
   @override
@@ -236,9 +230,7 @@ class _ControlsOverlayState extends State<ControlsOverlay>
                         Positioned(
                           left: 26,
                           bottom: 26,
-                          child: IgnorePointer(
-                            child: _IdleJoystickHint(),
-                          ),
+                          child: IgnorePointer(child: _IdleJoystickHint()),
                         ),
                       if (_stickPointerId != null)
                         IgnorePointer(
@@ -345,8 +337,9 @@ class _ControlsOverlayState extends State<ControlsOverlay>
                           fillColor: const Color(0xCC102B26),
                           borderColor: hud.kiCharges > 0
                               ? const Color(0xFF3FD6B0)
-                              : GameConstants.dancheongJade
-                                  .withValues(alpha: 0.45),
+                              : GameConstants.dancheongJade.withValues(
+                                  alpha: 0.45,
+                                ),
                           glowColor: hud.kiCharges > 0
                               ? GameConstants.dancheongJade
                               : null,
@@ -386,8 +379,9 @@ class _ControlsOverlayState extends State<ControlsOverlay>
                               : Icons.cyclone_rounded,
                           fillColor: const Color(0xCC282012),
                           borderColor: specialRatio > 0.0
-                              ? GameConstants.imperialGold
-                                  .withValues(alpha: 0.45)
+                              ? GameConstants.imperialGold.withValues(
+                                  alpha: 0.45,
+                                )
                               : GameConstants.imperialGold,
                           glowColor: specialRatio == 0.0
                               ? GameConstants.imperialGold
@@ -577,7 +571,9 @@ class _RoundActionButton extends StatelessWidget {
                 boxShadow: [
                   if (glowColor != null && !dimmed)
                     BoxShadow(
-                      color: glowColor!.withValues(alpha: pressed ? 0.65 : 0.35),
+                      color: glowColor!.withValues(
+                        alpha: pressed ? 0.65 : 0.35,
+                      ),
                       blurRadius: isPrimary ? 14 : 9,
                       spreadRadius: pressed ? 1.5 : 0.5,
                     ),
@@ -585,7 +581,13 @@ class _RoundActionButton extends StatelessWidget {
               ),
               child: CustomPaint(
                 painter: cooldownRatio > 0.0
-                    ? _RadialCooldownPainter(ratio: cooldownRatio)
+                    ? _RadialCooldownPainter(
+                        ratio: cooldownRatio,
+                        ringOnly:
+                            (chargeCount ?? 0) > 0 &&
+                            (maxChargeCount ?? 0) > 0 &&
+                            (chargeCount ?? 0) < (maxChargeCount ?? 0),
+                      )
                     : null,
                 child: Center(
                   child: Column(
@@ -630,9 +632,7 @@ class _RoundActionButton extends StatelessWidget {
                     margin: const EdgeInsets.symmetric(horizontal: 2),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: filled
-                          ? pipColor
-                          : GameConstants.uiLacquer,
+                      color: filled ? pipColor : GameConstants.uiLacquer,
                       border: Border.all(
                         color: filled
                             ? GameConstants.dobokWhite
@@ -652,10 +652,7 @@ class _RoundActionButton extends StatelessWidget {
 }
 
 class _InteractPill extends StatelessWidget {
-  const _InteractPill({
-    required this.label,
-    required this.pressed,
-  });
+  const _InteractPill({required this.label, required this.pressed});
 
   final String label;
   final bool pressed;
@@ -672,10 +669,7 @@ class _InteractPill extends StatelessWidget {
           decoration: BoxDecoration(
             color: GameConstants.uiLacquer,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: GameConstants.imperialGold,
-              width: 2.0,
-            ),
+            border: Border.all(color: GameConstants.imperialGold, width: 2.0),
             boxShadow: [
               BoxShadow(
                 color: GameConstants.imperialGold.withValues(alpha: 0.35),
@@ -735,10 +729,7 @@ class _IdleJoystickHint extends StatelessWidget {
             height: 34,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(
-                color: GameConstants.imperialGold,
-                width: 1.8,
-              ),
+              border: Border.all(color: GameConstants.imperialGold, width: 1.8),
             ),
           ),
         ),
@@ -814,9 +805,12 @@ class _JoystickPainter extends CustomPainter {
 }
 
 class _RadialCooldownPainter extends CustomPainter {
-  const _RadialCooldownPainter({required this.ratio});
+  const _RadialCooldownPainter({required this.ratio, this.ringOnly = false});
 
   final double ratio;
+
+  /// Partially charged multi-charge buttons paint only the recharge ring.
+  final bool ringOnly;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -827,13 +821,15 @@ class _RadialCooldownPainter extends CustomPainter {
     final sweepPaint = Paint()
       ..color = const Color(0xAA0A0D16)
       ..style = PaintingStyle.fill;
-    canvas.drawArc(
-      rect.deflate(2.0),
-      -math.pi / 2,
-      math.pi * 2 * clamped,
-      true,
-      sweepPaint,
-    );
+    if (!ringOnly) {
+      canvas.drawArc(
+        rect.deflate(2.0),
+        -math.pi / 2,
+        math.pi * 2 * clamped,
+        true,
+        sweepPaint,
+      );
+    }
 
     final ringPaint = Paint()
       ..color = GameConstants.imperialGold.withValues(alpha: 0.85)
@@ -850,6 +846,6 @@ class _RadialCooldownPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RadialCooldownPainter oldDelegate) {
-    return oldDelegate.ratio != ratio;
+    return oldDelegate.ratio != ratio || oldDelegate.ringOnly != ringOnly;
   }
 }

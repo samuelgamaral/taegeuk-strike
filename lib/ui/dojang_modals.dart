@@ -32,8 +32,10 @@ class AltarModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final belt = meta.beltRank;
-    final maxTotal = AltarUpgradeId.values
-        .fold<int>(0, (sum, id) => sum + id.maxLevel);
+    final maxTotal = AltarUpgradeId.values.fold<int>(
+      0,
+      (sum, id) => sum + id.maxLevel,
+    );
     final progress = (meta.totalUpgradeRanks / maxTotal).clamp(0.0, 1.0);
 
     return _ModalBackdrop(
@@ -49,10 +51,7 @@ class AltarModal extends StatelessWidget {
             color: const Color(0xFF4CD4B0),
           ),
           const SizedBox(width: 8),
-          _ModalCloseButton(
-            key: const Key('btn_close_altar'),
-            onTap: onClose,
-          ),
+          _ModalCloseButton(key: const Key('btn_close_altar'), onTap: onClose),
         ],
       ),
       child: Column(
@@ -96,8 +95,9 @@ class AltarModal extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: GameConstants.dobokWhite
-                                  .withValues(alpha: 0.78),
+                              color: GameConstants.dobokWhite.withValues(
+                                alpha: 0.78,
+                              ),
                               fontSize: 10.5,
                             ),
                           ),
@@ -172,8 +172,8 @@ class _BeltVisualStrip extends StatelessWidget {
     final outline = isBlack
         ? GameConstants.imperialGold
         : (rank == BeltRank.blue
-            ? const Color(0xFF4C96FF)
-            : GameConstants.dobokWhite.withValues(alpha: 0.65));
+              ? const Color(0xFF4C96FF)
+              : GameConstants.dobokWhite.withValues(alpha: 0.65));
 
     return Container(
       width: 68,
@@ -223,10 +223,7 @@ class _BeltVisualStrip extends StatelessWidget {
 }
 
 class _MiniBeltPip extends StatelessWidget {
-  const _MiniBeltPip({
-    required this.rank,
-    required this.unlocked,
-  });
+  const _MiniBeltPip({required this.rank, required this.unlocked});
 
   final BeltRank rank;
   final bool unlocked;
@@ -247,7 +244,9 @@ class _MiniBeltPip extends StatelessWidget {
             color: unlocked ? rank.beltColor : const Color(0xFF232B3D),
             borderRadius: BorderRadius.circular(2),
             border: Border.all(
-              color: unlocked ? color : GameConstants.dobokWhite.withValues(alpha: 0.25),
+              color: unlocked
+                  ? color
+                  : GameConstants.dobokWhite.withValues(alpha: 0.25),
               width: 1.0,
             ),
           ),
@@ -331,8 +330,9 @@ class _AltarUpgradeRow extends StatelessWidget {
                                 : const Color(0xFF202838),
                             borderRadius: BorderRadius.circular(2),
                             border: Border.all(
-                              color: GameConstants.imperialGold
-                                  .withValues(alpha: filled ? 1.0 : 0.35),
+                              color: GameConstants.imperialGold.withValues(
+                                alpha: filled ? 1.0 : 0.35,
+                              ),
                               width: 0.8,
                             ),
                           ),
@@ -359,8 +359,8 @@ class _AltarUpgradeRow extends StatelessWidget {
             color: isMaxed
                 ? const Color(0xFF1F2B28)
                 : (canBuy
-                    ? GameConstants.dancheongJade
-                    : const Color(0xFF1D2230)),
+                      ? GameConstants.dancheongJade
+                      : const Color(0xFF1D2230)),
             borderRadius: BorderRadius.circular(7),
             child: InkWell(
               key: Key('altar_buy_${id.name}'),
@@ -375,8 +375,10 @@ class _AltarUpgradeRow extends StatelessWidget {
                     color: isMaxed
                         ? const Color(0xFF4CD4B0).withValues(alpha: 0.45)
                         : (canBuy
-                            ? const Color(0xFF4CD4B0)
-                            : GameConstants.dobokWhite.withValues(alpha: 0.2)),
+                              ? const Color(0xFF4CD4B0)
+                              : GameConstants.dobokWhite.withValues(
+                                  alpha: 0.2,
+                                )),
                     width: 1.2,
                   ),
                 ),
@@ -387,8 +389,10 @@ class _AltarUpgradeRow extends StatelessWidget {
                     color: isMaxed
                         ? const Color(0xFF4CD4B0)
                         : (canBuy
-                            ? GameConstants.dobokWhite
-                            : GameConstants.dobokWhite.withValues(alpha: 0.42)),
+                              ? GameConstants.dobokWhite
+                              : GameConstants.dobokWhite.withValues(
+                                  alpha: 0.42,
+                                )),
                     fontSize: 10.5,
                     fontWeight: FontWeight.w900,
                   ),
@@ -404,11 +408,7 @@ class _AltarUpgradeRow extends StatelessWidget {
 
 /// Dojang records board (*Quadro de Recordes*).
 class RecordsModal extends StatelessWidget {
-  const RecordsModal({
-    super.key,
-    required this.meta,
-    required this.onClose,
-  });
+  const RecordsModal({super.key, required this.meta, required this.onClose});
 
   final MetaProgress meta;
   final VoidCallback onClose;
@@ -517,8 +517,9 @@ class MerchantModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasUpgradableBoon =
-        boons.any((b) => b.level < GameConstants.maxBoonLevel);
+    final hasUpgradableBoon = boons.any(
+      (b) => b.level < GameConstants.maxBoonLevel,
+    );
 
     return _ModalBackdrop(
       maxWidth: 680,
@@ -544,7 +545,7 @@ class MerchantModal extends StatelessWidget {
               builder: (context) {
                 final blockedScroll =
                     item.kind == ShopItemKind.scrollUpgrade &&
-                        !hasUpgradableBoon;
+                    !hasUpgradableBoon;
                 final affordable = won >= item.priceWon;
                 final canBuy = !item.purchased && affordable && !blockedScroll;
                 final accent = item.trigram != null
@@ -553,8 +554,10 @@ class MerchantModal extends StatelessWidget {
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 7),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xAA0C1018),
                     borderRadius: BorderRadius.circular(9),
@@ -581,9 +584,13 @@ class MerchantModal extends StatelessWidget {
                         const SizedBox(width: 9),
                       ] else ...[
                         Icon(
-                          item.kind == ShopItemKind.insignia
-                              ? Icons.military_tech_rounded
-                              : Icons.emoji_food_beverage_rounded,
+                          switch (item.kind) {
+                            ShopItemKind.insignia =>
+                              Icons.military_tech_rounded,
+                            ShopItemKind.scrollUpgrade =>
+                              Icons.auto_stories_rounded,
+                            _ => Icons.emoji_food_beverage_rounded,
+                          },
                           color: accent,
                           size: 18,
                         ),
@@ -598,8 +605,9 @@ class MerchantModal extends StatelessWidget {
                               item.title,
                               style: TextStyle(
                                 color: item.purchased
-                                    ? GameConstants.dobokWhite
-                                        .withValues(alpha: 0.45)
+                                    ? GameConstants.dobokWhite.withValues(
+                                        alpha: 0.45,
+                                      )
                                     : GameConstants.dobokWhite,
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w900,
@@ -610,8 +618,9 @@ class MerchantModal extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                color: GameConstants.dobokWhite
-                                    .withValues(alpha: item.purchased ? 0.35 : 0.78),
+                                color: GameConstants.dobokWhite.withValues(
+                                  alpha: item.purchased ? 0.35 : 0.78,
+                                ),
                                 fontSize: 10.5,
                               ),
                             ),
@@ -623,8 +632,8 @@ class MerchantModal extends StatelessWidget {
                         color: item.purchased
                             ? const Color(0xFF1A202C)
                             : (canBuy
-                                ? GameConstants.taegeukCrimson
-                                : const Color(0xFF1C202B)),
+                                  ? GameConstants.taegeukCrimson
+                                  : const Color(0xFF1C202B)),
                         borderRadius: BorderRadius.circular(8),
                         child: InkWell(
                           key: Key('shop_buy_${item.id}'),
@@ -641,8 +650,9 @@ class MerchantModal extends StatelessWidget {
                               border: Border.all(
                                 color: canBuy
                                     ? GameConstants.imperialGold
-                                    : GameConstants.dobokWhite
-                                        .withValues(alpha: 0.2),
+                                    : GameConstants.dobokWhite.withValues(
+                                        alpha: 0.2,
+                                      ),
                                 width: 1.2,
                               ),
                             ),
@@ -650,14 +660,15 @@ class MerchantModal extends StatelessWidget {
                               item.purchased
                                   ? 'Comprado'
                                   : (blockedScroll
-                                      ? 'Sem melhorias'
-                                      : '${item.priceWon} Won'),
+                                        ? 'Sem melhorias'
+                                        : '${item.priceWon} Won'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: canBuy
                                     ? GameConstants.dobokWhite
-                                    : GameConstants.dobokWhite
-                                        .withValues(alpha: 0.45),
+                                    : GameConstants.dobokWhite.withValues(
+                                        alpha: 0.45,
+                                      ),
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -842,8 +853,7 @@ class RunSummaryModal extends StatelessWidget {
             runSpacing: 6,
             alignment: WrapAlignment.center,
             children: [
-              if (summary.newBestRoom)
-                const _RecordTag('NOVO RECORDE DE SALA'),
+              if (summary.newBestRoom) const _RecordTag('NOVO RECORDE DE SALA'),
               if (summary.newBestTime)
                 const _RecordTag('NOVO RECORDE DE TEMPO'),
             ],
@@ -901,7 +911,9 @@ class RunSummaryModal extends StatelessWidget {
                       color: const Color(0xAA0C1018),
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(
-                        color: taegeukAccentColor(boon.definition.trigram.color),
+                        color: taegeukAccentColor(
+                          boon.definition.trigram.color,
+                        ),
                         width: 1.1,
                       ),
                     ),
@@ -1040,10 +1052,7 @@ class _ModalCloseButton extends StatelessWidget {
           height: 34,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: GameConstants.taegeukCrimson,
-              width: 1.3,
-            ),
+            border: Border.all(color: GameConstants.taegeukCrimson, width: 1.3),
           ),
           child: const Icon(
             Icons.close_rounded,

@@ -17,8 +17,8 @@ class KiProjectile {
     required Vector2 velocity,
     this.radius = 8.0,
     this.life = 1.6,
-  })  : position = position.clone(),
-        velocity = velocity.clone();
+  }) : position = position.clone(),
+       velocity = velocity.clone();
 
   Vector2 position;
   Vector2 velocity;
@@ -36,8 +36,8 @@ class EnemyProjectile {
     required this.damage,
     required this.color,
     this.life = 2.5,
-  })  : position = position.clone(),
-        velocity = velocity.clone();
+  }) : position = position.clone(),
+       velocity = velocity.clone();
 
   Vector2 position;
   Vector2 velocity;
@@ -76,8 +76,8 @@ class BurstParticle {
     this.size = 2.0,
     this.maxLife = 0.45,
     this.gravity = 0.0,
-  })  : position = position.clone(),
-        velocity = velocity.clone();
+  }) : position = position.clone(),
+       velocity = velocity.clone();
 
   Vector2 position;
   Vector2 velocity;
@@ -141,8 +141,8 @@ class LightningBoltVfx {
     required Vector2 to,
     this.color = GameConstants.imperialGold,
     this.maxLife = 0.14,
-  })  : from = from.clone(),
-        to = to.clone();
+  }) : from = from.clone(),
+       to = to.clone();
 
   final Vector2 from;
   final Vector2 to;
@@ -312,10 +312,7 @@ class VfxAndProjectileRenderer extends Component {
         canvas.save();
         canvas.translate(proj.position.x, proj.position.y - 6);
         canvas.rotate(angle);
-        kiFrame.drawInRect(
-          canvas,
-          const Rect.fromLTWH(-8, -8, 16, 16),
-        );
+        kiFrame.drawInRect(canvas, const Rect.fromLTWH(-8, -8, 16, 16));
         canvas.restore();
       } else {
         canvas.drawCircle(
@@ -343,7 +340,8 @@ class VfxAndProjectileRenderer extends Component {
         sprite.drawInRect(
           canvas,
           const Rect.fromLTWH(-8, -8, 16, 16),
-          tint: proj.color == GameConstants.imperialGold ||
+          tint:
+              proj.color == GameConstants.imperialGold ||
                   proj.color == GameConstants.dancheongJade
               ? proj.color
               : null,

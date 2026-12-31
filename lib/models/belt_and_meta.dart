@@ -72,7 +72,8 @@ enum BeltRank {
     furyGainBonus: 0.10,
     critChance: 0.20,
     hasGoldenDashAura: true,
-    passiveDescription: '+20% de chance de Crítico (1,5x) e Aura Dourada no Dash.',
+    passiveDescription:
+        '+20% de chance de Crítico (1,5x) e Aura Dourada no Dash.',
   );
 
   const BeltRank({
@@ -172,14 +173,14 @@ class MetaProgress {
     this.sfxEnabled = true,
     this.musicEnabled = true,
     this.hapticsEnabled = true,
-  })  : upgrades = Map.unmodifiable({
-          for (final id in AltarUpgradeId.values)
-            id: (upgrades[id] ?? 0).clamp(0, id.maxLevel),
-        }),
-        insignias = insignias < 0 ? 0 : insignias,
-        totalRuns = totalRuns < 0 ? 0 : totalRuns,
-        totalWins = totalWins < 0 ? 0 : totalWins,
-        bestRoom = bestRoom.clamp(0, GameConstants.totalRooms);
+  }) : upgrades = Map.unmodifiable({
+         for (final id in AltarUpgradeId.values)
+           id: (upgrades[id] ?? 0).clamp(0, id.maxLevel),
+       }),
+       insignias = insignias < 0 ? 0 : insignias,
+       totalRuns = totalRuns < 0 ? 0 : totalRuns,
+       totalWins = totalWins < 0 ? 0 : totalWins,
+       bestRoom = bestRoom.clamp(0, GameConstants.totalRooms);
 
   factory MetaProgress.initial() => MetaProgress();
 
@@ -212,17 +213,19 @@ class MetaProgress {
       1.0 + levelOf(AltarUpgradeId.potenciaDoChute) * 0.10;
 
   /// Max Ki charges (2 base + 1 at Fluxo de Ki I, capped at 3).
-  int get maxKiCharges => (GameConstants.kiBaseCharges +
-          (levelOf(AltarUpgradeId.fluxoDeKi) >= 1 ? 1 : 0))
-      .clamp(GameConstants.kiBaseCharges, GameConstants.maxKiChargesCap);
+  int get maxKiCharges =>
+      (GameConstants.kiBaseCharges +
+              (levelOf(AltarUpgradeId.fluxoDeKi) >= 1 ? 1 : 0))
+          .clamp(GameConstants.kiBaseCharges, GameConstants.maxKiChargesCap);
 
   /// Ki recharge multiplier (1.0 normally, 0.8 at Fluxo de Ki II).
   double get kiCooldownMultiplier =>
       levelOf(AltarUpgradeId.fluxoDeKi) >= 2 ? 0.8 : 1.0;
 
   /// Revives per run restoring 40% HP (0 / 1 / 2).
-  int get revivesPerRun => levelOf(AltarUpgradeId.espiritoIndomavel)
-      .clamp(0, GameConstants.maxRevivesCap);
+  int get revivesPerRun =>
+      levelOf(AltarUpgradeId.espiritoIndomavel)
+          .clamp(0, GameConstants.maxRevivesCap);
 
   int? nextCost(AltarUpgradeId id) => id.costForNextLevel(levelOf(id));
 
@@ -238,10 +241,7 @@ class MetaProgress {
     }
     final nextUpgrades = Map<AltarUpgradeId, int>.from(upgrades);
     nextUpgrades[id] = levelOf(id) + 1;
-    return copyWith(
-      upgrades: nextUpgrades,
-      insignias: insignias - cost,
-    );
+    return copyWith(upgrades: nextUpgrades, insignias: insignias - cost);
   }
 
   MetaProgress copyWith({
@@ -315,8 +315,8 @@ class MetaProgress {
     final rawBestClear = json['bestClearSeconds'];
     final parsedBestClear =
         rawBestClear is num && rawBestClear.isFinite && rawBestClear >= 0
-            ? rawBestClear.toDouble()
-            : null;
+        ? rawBestClear.toDouble()
+        : null;
 
     return MetaProgress(
       upgrades: parsedUpgrades,

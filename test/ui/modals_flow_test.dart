@@ -10,9 +10,7 @@ import 'package:taegeuk_strike/ui/hud_overlay.dart';
 import 'package:taegeuk_strike/ui/title_overlay.dart';
 
 Widget _wrapApp(Widget child) {
-  return MaterialApp(
-    home: Scaffold(body: child),
-  );
+  return MaterialApp(home: Scaffold(body: child));
 }
 
 void main() {
@@ -217,7 +215,9 @@ void main() {
           bestRoom: 9,
           bestClearSeconds: 312.0,
         );
-        await tester.pumpWidget(_wrapApp(RecordsModal(meta: meta, onClose: () {})));
+        await tester.pumpWidget(
+          _wrapApp(RecordsModal(meta: meta, onClose: () {})),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Quadro de Recordes'), findsOneWidget);
         expect(find.text('05:12'), findsOneWidget);
@@ -252,7 +252,11 @@ void main() {
           beltRank: BeltRank.yellow,
           totalUpgradeRanks: 1,
           boons: const [
-            EquippedBoon(id: BoonId.mareGelida, rarity: BoonRarity.rare, level: 2),
+            EquippedBoon(
+              id: BoonId.mareGelida,
+              rarity: BoonRarity.rare,
+              level: 2,
+            ),
           ],
           meta: meta,
           elapsedSeconds: 95.0,
@@ -322,7 +326,11 @@ void main() {
               ownedBoons: const [
                 EquippedBoon(id: BoonId.chamaDoDragao, rarity: BoonRarity.rare),
                 EquippedBoon(id: BoonId.mareGelida, rarity: BoonRarity.common),
-                EquippedBoon(id: BoonId.forcaDaRocha, rarity: BoonRarity.epic, level: 2),
+                EquippedBoon(
+                  id: BoonId.forcaDaRocha,
+                  rarity: BoonRarity.epic,
+                  level: 2,
+                ),
               ],
               onSelectBoon: (id) => upgraded = id,
             ),
@@ -376,12 +384,7 @@ void main() {
           hapticsEnabled: true,
         );
         await tester.pumpWidget(
-          _wrapApp(
-            HudOverlay(
-              hud: bossHud,
-              onPause: () => paused = true,
-            ),
-          ),
+          _wrapApp(HudOverlay(hud: bossHud, onPause: () => paused = true)),
         );
         await tester.pumpAndSettle();
         expect(find.text('Grão-Mestre Baekho'), findsOneWidget);

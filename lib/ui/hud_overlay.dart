@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants.dart';
@@ -18,11 +20,7 @@ Color taegeukAccentColor(Color color) {
 /// Passive indicators sit inside [IgnorePointer] so touches near the top-left
 /// always flow straight through to the floating joystick.
 class HudOverlay extends StatelessWidget {
-  const HudOverlay({
-    super.key,
-    required this.hud,
-    required this.onPause,
-  });
+  const HudOverlay({super.key, required this.hud, required this.onPause});
 
   final HudSnapshot hud;
   final VoidCallback onPause;
@@ -70,11 +68,7 @@ class HudOverlay extends StatelessWidget {
                 ],
               ),
             ),
-            Positioned(
-              top: 0,
-              right: 0,
-              child: _PauseButton(onTap: onPause),
-            ),
+            Positioned(top: 0, right: 0, child: _PauseButton(onTap: onPause)),
           ],
         ),
       ),
@@ -90,11 +84,11 @@ class _PlayerVitalsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final safeMaxHp = hud.maxHp > 0 ? hud.maxHp : 1;
-    final totalPool = (hud.hp + hud.shield) > safeMaxHp
-        ? (hud.hp + hud.shield)
-        : safeMaxHp;
-    final hpRatio = (hud.hp / totalPool).clamp(0.0, 1.0);
-    final combinedRatio = ((hud.hp + hud.shield) / totalPool).clamp(0.0, 1.0);
+    final hp = max(0, hud.hp);
+    final shield = max(0, hud.shield);
+    final totalPool = (hp + shield) > safeMaxHp ? (hp + shield) : safeMaxHp;
+    final hpRatio = (hp / totalPool).clamp(0.0, 1.0);
+    final combinedRatio = ((hp + shield) / totalPool).clamp(0.0, 1.0);
     final furyRatio = (hud.furyGauge / 100.0).clamp(0.0, 1.0);
     final furyFull = hud.furyGauge >= 100.0;
 
@@ -158,7 +152,7 @@ class _PlayerVitalsPanel extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (hud.shield > 0 && combinedRatio > 0.0)
+                      if (shield > 0 && combinedRatio > 0.0)
                         Align(
                           alignment: Alignment.centerLeft,
                           child: FractionallySizedBox(
@@ -192,7 +186,7 @@ class _PlayerVitalsPanel extends StatelessWidget {
                   child: Row(
                     children: [
                       Text(
-                        '${hud.hp}/${hud.maxHp}',
+                        '$hp/${hud.maxHp}',
                         style: const TextStyle(
                           color: GameConstants.dobokWhite,
                           fontSize: 9.5,
@@ -202,10 +196,10 @@ class _PlayerVitalsPanel extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (hud.shield > 0) ...[
+                      if (shield > 0) ...[
                         const SizedBox(width: 4),
                         Text(
-                          '+${hud.shield}',
+                          '+$shield',
                           style: const TextStyle(
                             color: Color(0xFF8CC0FF),
                             fontSize: 9.5,
@@ -293,8 +287,8 @@ class _BeltChip extends StatelessWidget {
     final stripBorder = isBlack
         ? GameConstants.imperialGold
         : (rank == BeltRank.blue
-            ? const Color(0xFF4C96FF)
-            : GameConstants.dobokWhite.withValues(alpha: 0.6));
+              ? const Color(0xFF4C96FF)
+              : GameConstants.dobokWhite.withValues(alpha: 0.6));
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -512,10 +506,7 @@ class _DummyMeterBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: GameConstants.uiLacquer,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: const Color(0xFF4C96FF),
-          width: 1.4,
-        ),
+        border: Border.all(color: const Color(0xFF4C96FF), width: 1.4),
       ),
       child: Text(
         '${hud.dummyCombo}x Combo · ${hud.dummyDps.toStringAsFixed(0)} DPS',

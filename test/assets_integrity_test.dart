@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -42,9 +43,17 @@ void main() {
     final manifestFile = File(manifestPath);
     expect(manifestFile.existsSync(), isTrue, reason: 'Missing $manifestPath');
     final manifestText = manifestFile.readAsStringSync();
-    expect(manifestText.length, greaterThan(100), reason: 'Empty $manifestPath');
+    expect(
+      manifestText.length,
+      greaterThan(100),
+      reason: 'Empty $manifestPath',
+    );
     final decoded = jsonDecode(manifestText);
-    expect(decoded, isA<Map<String, dynamic>>(), reason: 'Manifest root must be a JSON object');
+    expect(
+      decoded,
+      isA<Map<String, dynamic>>(),
+      reason: 'Manifest root must be a JSON object',
+    );
     final manifest = decoded as Map<String, dynamic>;
     expect(manifest.containsKey('hero_sheet'), isTrue);
     expect(manifest.containsKey('hero_belt_overlay'), isTrue);

@@ -106,11 +106,11 @@ class CombatTarget {
     StatusEffects? status,
     this.isBoss = false,
     this.isDummy = false,
-  })  : position = position.clone(),
-        velocity = velocity?.clone() ?? Vector2.zero(),
-        maxHp = maxHp ?? hp,
-        facing = _normalizeFacing(facing),
-        status = status ?? StatusEffects();
+  }) : position = position.clone(),
+       velocity = velocity?.clone() ?? Vector2.zero(),
+       maxHp = maxHp ?? hp,
+       facing = _normalizeFacing(facing),
+       status = status ?? StatusEffects();
 
   final String id;
   Vector2 position;
@@ -238,6 +238,8 @@ class CombatEngine {
   static const double frontalShieldDotThreshold = 0.25;
 
   // Geon tuning
+  static const int furyGeonChainDamage = 10;
+  static const double furyGamFreezeDuration = 0.5;
   static const double chainLightningRange = 95.0;
   static const int chainLightningMaxHops = 2;
   static const double chainLightningBaseDamage = 10.0;
@@ -306,27 +308,25 @@ class CombatEngine {
   /// inspection/UI without double-applying.
   static double ventoCelesteSpeedMultiplier(List<EquippedBoon> boons) =>
       _findBoon(boons, BoonId.ventoCeleste) != null
-          ? ventoCelesteSpeedFactor
-          : 1.0;
+      ? ventoCelesteSpeedFactor
+      : 1.0;
 
   /// Effective Special AoE radius accounting for Gon *Terremoto Naeryo*.
   static double specialRadiusFor({
     required double baseRadius,
     required List<EquippedBoon> boons,
-  }) =>
-      _findBoon(boons, BoonId.terremotoNaeryo) != null
-          ? baseRadius * terremotoRadiusMultiplier
-          : baseRadius;
+  }) => _findBoon(boons, BoonId.terremotoNaeryo) != null
+      ? baseRadius * terremotoRadiusMultiplier
+      : baseRadius;
 
   /// Effective reach for [swing], widening `FighterAction.special` when
   /// *Terremoto Naeryo* is equipped.
   static double effectiveSwingRange({
     required AttackSwingEvent swing,
     required List<EquippedBoon> boons,
-  }) =>
-      swing.action == FighterAction.special
-          ? specialRadiusFor(baseRadius: swing.range, boons: boons)
-          : swing.range;
+  }) => swing.action == FighterAction.special
+      ? specialRadiusFor(baseRadius: swing.range, boons: boons)
+      : swing.range;
 
   /// Checks whether [target] lies inside [swing]'s reach and angular arc.
   static bool isTargetInSwingArc({
@@ -335,7 +335,8 @@ class CombatEngine {
     required List<EquippedBoon> boons,
   }) {
     final toTarget = target.position - swing.origin;
-    final reach = effectiveSwingRange(swing: swing, boons: boons) +
+    final reach =
+        effectiveSwingRange(swing: swing, boons: boons) +
         max(0.0, target.radius);
     final distSq = toTarget.length2;
     if (distSq > reach * reach) return false;
@@ -455,8 +456,10 @@ class CombatEngine {
         );
         if (hops.isNotEmpty) {
           triggeredEffects.add('chuteRelampago');
-          final chainDamage =
-              max(1, (chainLightningBaseDamage * relampago.powerScale).round());
+          final chainDamage = max(
+            1,
+            (chainLightningBaseDamage * relampago.powerScale).round(),
+          );
           for (final chained in hops) {
             final chainKilled = _applyDamage(chained, chainDamage);
             chainHits.add((targetId: chained.id, damage: chainDamage));
@@ -485,8 +488,10 @@ class CombatEngine {
         if (triggerSpecialAoE) {
           final radius = max(swing.range, tornadoSolarMinRadius);
           final radiusSq = radius * radius;
-          final splashDamage =
-              max(1, (tornadoSolarSplashDamage * tornado.powerScale).round());
+          final splashDamage = max(
+            1,
+            (tornadoSolarSplashDamage * tornado.powerScale).round(),
+          );
           for (final other in allTargets) {
             if (other.id == target.id || other.hp <= 0) continue;
             if (other.position.distanceToSquared(swing.origin) > radiusSq) {
@@ -511,6 +516,43 @@ class CombatEngine {
           terremotoBaseStunDuration * terremoto.powerScale,
         );
         triggeredEffects.add('terremotoNaeryo');
+      }
+    }
+
+    // Taegeuk Fury (spec §5.4 #5): effect follows the dominant Trigram.
+    if (swing.action == FighterAction.fury) {
+      switch (dominantTrigram(boons)) {
+        case Trigram.geon:
+          final hops = _collectChainTargets(
+            origin: target.position,
+            allTargets: allTargets,
+            excludedIds: {target.id},
+            range: chainLightningRange,
+            maxCount: 1,
+          );
+          for (final chained in hops) {
+            final chainKilled = _applyDamage(chained, furyGeonChainDamage);
+            chainHits.add((targetId: chained.id, damage: furyGeonChainDamage));
+            if (chainKilled && chained.status.isBurning) {
+              pendingExplosions.add(chained);
+            }
+          }
+          triggeredEffects.add('fury_geon');
+        case Trigram.ri:
+          target.status.applyBurn(
+            duration: chamaDoDragaoBurnDuration,
+            dps: chamaDoDragaoBurnDps,
+          );
+          triggeredEffects.add('fury_ri');
+        case Trigram.gam:
+          target.status.applyChill(mareGelidaChillDuration);
+          if (!target.isBoss) target.status.applyFreeze(furyGamFreezeDuration);
+          triggeredEffects.add('fury_gam');
+        case Trigram.gon:
+          target.status.applyStun(target.isBoss ? 0.5 : 1.0);
+          triggeredEffects.add('fury_gon');
+        case null:
+          break;
       }
     }
 
@@ -614,8 +656,10 @@ class CombatEngine {
       triggeredEffects.add('ondaDeLotus');
 
       final radiusSq = ondaDeLotusRadius * ondaDeLotusRadius;
-      final splashDamage =
-          max(1, (ondaDeLotusSplashDamage * lotus.powerScale).round());
+      final splashDamage = max(
+        1,
+        (ondaDeLotusSplashDamage * lotus.powerScale).round(),
+      );
       for (final other in allTargets) {
         if (other.id == target.id || other.hp <= 0) continue;
         if (other.position.distanceToSquared(target.position) > radiusSq) {
@@ -703,7 +747,7 @@ class CombatEngine {
   /// [targets], ticks accumulated Burn DoT, and resolves *Espírito Ardente*
   /// explosions (including chain explosions).
   List<({String targetId, int damage, bool killed, bool burnExplosion})>
-      tickStatusEffects(
+  tickStatusEffects(
     double dt,
     List<CombatTarget> targets,
     List<EquippedBoon> boons,
@@ -851,17 +895,21 @@ class CombatEngine {
     final trovao = _findBoon(boons, BoonId.passoDoTrovao);
     if (trovao != null) {
       final radiusSq = passoDoTrovaoRadius * passoDoTrovaoRadius;
-      final boltDamage =
-          max(1, (passoDoTrovaoBaseDamage * trovao.powerScale).round());
+      final boltDamage = max(
+        1,
+        (passoDoTrovaoBaseDamage * trovao.powerScale).round(),
+      );
       var struckAny = false;
       for (final target in allTargets) {
         if (target.hp <= 0) continue;
         if (target.position.distanceToSquared(origin) > radiusSq) continue;
         struckAny = true;
         final killed = _applyDamage(target, boltDamage);
-        lightningHits.add(
-          (targetId: target.id, damage: boltDamage, killed: killed),
-        );
+        lightningHits.add((
+          targetId: target.id,
+          damage: boltDamage,
+          killed: killed,
+        ));
         if (killed && target.status.isBurning) {
           pendingExplosions.add(target);
         }
@@ -929,9 +977,11 @@ class CombatEngine {
       if (exploded.isNotEmpty) {
         triggeredEffects.add('espiritoArdente');
         for (final hit in exploded) {
-          lightningHits.add(
-            (targetId: hit.targetId, damage: hit.damage, killed: hit.killed),
-          );
+          lightningHits.add((
+            targetId: hit.targetId,
+            damage: hit.damage,
+            killed: hit.killed,
+          ));
         }
       }
     }
@@ -974,9 +1024,7 @@ class CombatEngine {
 
   /// Applies room-clear Boon rewards (*Fonte da Montanha* healing & max HP
   /// multiplier) and resets *Muralha de Jade*'s per-room shield allowance.
-  RoomClearResult onRoomClear({
-    required List<EquippedBoon> boons,
-  }) {
+  RoomClearResult onRoomClear({required List<EquippedBoon> boons}) {
     resetRoomState();
     final triggeredEffects = <String>[];
     final hasJade = _findBoon(boons, BoonId.muralhaDeJade) != null;
@@ -999,7 +1047,7 @@ class CombatEngine {
   }
 
   List<({String targetId, int damage, bool killed, bool burnExplosion})>
-      _processBurnExplosions({
+  _processBurnExplosions({
     required Queue<CombatTarget> queue,
     required List<CombatTarget> allTargets,
     required EquippedBoon espirito,
@@ -1008,8 +1056,10 @@ class CombatEngine {
         <({String targetId, int damage, bool killed, bool burnExplosion})>[];
     final explodedIds = <String>{};
     final radiusSq = burnExplosionRadius * burnExplosionRadius;
-    final explosionDamage =
-        max(1, (burnExplosionBaseDamage * espirito.powerScale).round());
+    final explosionDamage = max(
+      1,
+      (burnExplosionBaseDamage * espirito.powerScale).round(),
+    );
 
     while (queue.isNotEmpty) {
       final source = queue.removeFirst();
@@ -1080,8 +1130,8 @@ class CombatEngine {
     final approachDir = toAttacker.length2 > 1e-8
         ? toAttacker.normalized()
         : (swing.direction.length2 > 1e-8
-            ? -swing.direction.normalized()
-            : Vector2.zero());
+              ? -swing.direction.normalized()
+              : Vector2.zero());
     return approachDir.dot(targetFacing) > frontalShieldDotThreshold;
   }
 
@@ -1098,6 +1148,20 @@ class CombatEngine {
     }
     target.hp = max(0, target.hp - damage);
     return target.hp == 0;
+  }
+
+  /// Trigram owning the most [boons]; ties resolve to the earliest-owned
+  /// boon among the leading Trigrams. `null` when no boons are owned.
+  static Trigram? dominantTrigram(List<EquippedBoon> boons) {
+    if (boons.isEmpty) return null;
+    final counts = <Trigram, int>{};
+    for (final b in boons) {
+      counts.update(b.definition.trigram, (v) => v + 1, ifAbsent: () => 1);
+    }
+    final best = counts.values.reduce(max);
+    return boons
+        .map((b) => b.definition.trigram)
+        .firstWhere((t) => counts[t] == best);
   }
 
   static bool _isKickAction(FighterAction action) =>

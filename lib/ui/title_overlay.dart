@@ -54,8 +54,10 @@ class TitleOverlay extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 18,
+                ),
                 decoration: BoxDecoration(
                   color: GameConstants.uiLacquer,
                   borderRadius: BorderRadius.circular(14),
@@ -179,8 +181,9 @@ class TitleOverlay extends StatelessWidget {
                               label: 'Abandonar Run',
                               icon: Icons.delete_outline_rounded,
                               background: const Color(0xFF28181D),
-                              border: GameConstants.taegeukCrimson
-                                  .withValues(alpha: 0.8),
+                              border: GameConstants.taegeukCrimson.withValues(
+                                alpha: 0.8,
+                              ),
                               onTap: onAbandonRun,
                               compact: true,
                             ),
@@ -244,11 +247,7 @@ class _TrigramDecor extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       symbol,
-      style: TextStyle(
-        color: color,
-        fontSize: 22,
-        fontWeight: FontWeight.w800,
-      ),
+      style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w800),
     );
   }
 }

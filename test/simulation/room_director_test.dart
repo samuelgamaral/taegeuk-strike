@@ -10,7 +10,8 @@ import 'package:taegeuk_strike/simulation/room_director.dart';
 
 bool _isStrictlyInsideSafeArena(EnemyInstance enemy, ArenaBounds arena) {
   final r = arena.playableRect;
-  final insidePlayable = enemy.position.x >= r.left + enemy.radius &&
+  final insidePlayable =
+      enemy.position.x >= r.left + enemy.radius &&
       enemy.position.x <= r.right - enemy.radius &&
       enemy.position.y >= r.top + enemy.radius &&
       enemy.position.y <= r.bottom - enemy.radius;
@@ -71,16 +72,41 @@ void main() {
   });
 
   group('spawnEnemiesForRoom', () {
-    test('Room 3 spawns guardaRealLanca and Room 9 spawns graoMestreBaekho', () {
-      final rng = Random(7);
-      final miniArena = ArenaLayouts.forBiome(Biome.hanokCourtyard, isBossRoom: true);
-      final miniEnemies = RoomDirector.spawnEnemiesForRoom(3, RoomType.miniBoss, miniArena, rng);
-      expect(miniEnemies.any((e) => e.type == EnemyType.guardaRealLanca), isTrue);
+    test(
+      'Room 3 spawns guardaRealLanca and Room 9 spawns graoMestreBaekho',
+      () {
+        final rng = Random(7);
+        final miniArena = ArenaLayouts.forBiome(
+          Biome.hanokCourtyard,
+          isBossRoom: true,
+        );
+        final miniEnemies = RoomDirector.spawnEnemiesForRoom(
+          3,
+          RoomType.miniBoss,
+          miniArena,
+          rng,
+        );
+        expect(
+          miniEnemies.any((e) => e.type == EnemyType.guardaRealLanca),
+          isTrue,
+        );
 
-      final finalArena = ArenaLayouts.forBiome(Biome.mountainTemple, isBossRoom: true);
-      final finalEnemies = RoomDirector.spawnEnemiesForRoom(9, RoomType.finalBoss, finalArena, rng);
-      expect(finalEnemies.any((e) => e.type == EnemyType.graoMestreBaekho), isTrue);
-    });
+        final finalArena = ArenaLayouts.forBiome(
+          Biome.mountainTemple,
+          isBossRoom: true,
+        );
+        final finalEnemies = RoomDirector.spawnEnemiesForRoom(
+          9,
+          RoomType.finalBoss,
+          finalArena,
+          rng,
+        );
+        expect(
+          finalEnemies.any((e) => e.type == EnemyType.graoMestreBaekho),
+          isTrue,
+        );
+      },
+    );
 
     test('every spawned enemy across all 9 rooms is strictly inside playableRect and clear of obstacles', () {
       final rng = Random(123);
@@ -91,7 +117,12 @@ void main() {
           biome,
           isBossRoom: type == RoomType.miniBoss || type == RoomType.finalBoss,
         );
-        final enemies = RoomDirector.spawnEnemiesForRoom(room, type, arena, rng);
+        final enemies = RoomDirector.spawnEnemiesForRoom(
+          room,
+          type,
+          arena,
+          rng,
+        );
 
         if (type == RoomType.merchant || type == RoomType.sanctuary) {
           expect(enemies, isEmpty);
@@ -102,28 +133,45 @@ void main() {
           expect(
             _isStrictlyInsideSafeArena(enemy, arena),
             isTrue,
-            reason: 'Enemy ${enemy.id} in room $room spawned at ${enemy.position}',
+            reason:
+                'Enemy ${enemy.id} in room $room spawned at ${enemy.position}',
           );
         }
       }
     });
 
-    test('alternate Room 5 combat room spawns enemies and Dojang spawns dummy', () {
-      final rng = Random(11);
-      final bambooArena = ArenaLayouts.forBiome(Biome.bambooForest);
-      final altRoom5 = RoomDirector.spawnEnemiesForRoom(5, RoomType.combat, bambooArena, rng);
-      expect(altRoom5, isNotEmpty);
-      for (final enemy in altRoom5) {
-        expect(_isStrictlyInsideSafeArena(enemy, bambooArena), isTrue);
-      }
+    test(
+      'alternate Room 5 combat room spawns enemies and Dojang spawns dummy',
+      () {
+        final rng = Random(11);
+        final bambooArena = ArenaLayouts.forBiome(Biome.bambooForest);
+        final altRoom5 = RoomDirector.spawnEnemiesForRoom(
+          5,
+          RoomType.combat,
+          bambooArena,
+          rng,
+        );
+        expect(altRoom5, isNotEmpty);
+        for (final enemy in altRoom5) {
+          expect(_isStrictlyInsideSafeArena(enemy, bambooArena), isTrue);
+        }
 
-      final dojangArena = ArenaLayouts.forBiome(Biome.dojang);
-      final dojangSpawns = RoomDirector.spawnEnemiesForRoom(0, RoomType.dojang, dojangArena, rng);
-      expect(dojangSpawns, hasLength(1));
-      expect(dojangSpawns.first.type, EnemyType.bonecoTreino);
-      expect(dojangSpawns.first.isDummy, isTrue);
-      expect(_isStrictlyInsideSafeArena(dojangSpawns.first, dojangArena), isTrue);
-    });
+        final dojangArena = ArenaLayouts.forBiome(Biome.dojang);
+        final dojangSpawns = RoomDirector.spawnEnemiesForRoom(
+          0,
+          RoomType.dojang,
+          dojangArena,
+          rng,
+        );
+        expect(dojangSpawns, hasLength(1));
+        expect(dojangSpawns.first.type, EnemyType.bonecoTreino);
+        expect(dojangSpawns.first.isDummy, isTrue);
+        expect(
+          _isStrictlyInsideSafeArena(dojangSpawns.first, dojangArena),
+          isTrue,
+        );
+      },
+    );
   });
 
   group('generateNextDoors', () {
@@ -132,7 +180,11 @@ void main() {
       for (var room = 1; room <= 7; room++) {
         final state = _runStateAt(room);
         final doors = RoomDirector.generateNextDoors(room, state, rng);
-        expect(doors, hasLength(2), reason: 'Expected 2 doors after room $room');
+        expect(
+          doors,
+          hasLength(2),
+          reason: 'Expected 2 doors after room $room',
+        );
 
         for (final door in doors) {
           if (door.rewardType == DoorRewardType.trigramBoon) {
@@ -158,7 +210,11 @@ void main() {
     });
 
     test('Room 9 returns no next doors', () {
-      final doors = RoomDirector.generateNextDoors(9, _runStateAt(9), Random(5));
+      final doors = RoomDirector.generateNextDoors(
+        9,
+        _runStateAt(9),
+        Random(5),
+      );
       expect(doors, isEmpty);
     });
   });
@@ -196,10 +252,19 @@ void main() {
         isSummon: true,
       );
 
-      expect(RoomDirector.isRoomCleared([deadMiniBoss, livingSummon], false), isFalse);
+      expect(
+        RoomDirector.isRoomCleared([deadMiniBoss, livingSummon], false),
+        isFalse,
+      );
       livingSummon.hp = 0;
-      expect(RoomDirector.isRoomCleared([deadMiniBoss, livingSummon], true), isFalse);
-      expect(RoomDirector.isRoomCleared([deadMiniBoss, livingSummon], false), isTrue);
+      expect(
+        RoomDirector.isRoomCleared([deadMiniBoss, livingSummon], true),
+        isFalse,
+      );
+      expect(
+        RoomDirector.isRoomCleared([deadMiniBoss, livingSummon], false),
+        isTrue,
+      );
 
       final deadBaekho = EnemyInstance.create(
         id: 'baekho',
@@ -213,9 +278,15 @@ void main() {
         isSummon: true,
       );
 
-      expect(RoomDirector.isRoomCleared([deadBaekho, livingClone], false), isFalse);
+      expect(
+        RoomDirector.isRoomCleared([deadBaekho, livingClone], false),
+        isFalse,
+      );
       livingClone.hp = 0;
-      expect(RoomDirector.isRoomCleared([deadBaekho, livingClone], false), isTrue);
+      expect(
+        RoomDirector.isRoomCleared([deadBaekho, livingClone], false),
+        isTrue,
+      );
     });
 
     test('ignores Dojang training dummy when checking room clear', () {

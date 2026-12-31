@@ -66,18 +66,20 @@ class DoorOption {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'nextRoomType': nextRoomType.name,
-        'rewardType': rewardType.name,
-        'trigram': trigram?.name,
-        'bonusAmount': bonusAmount,
-      };
+    'id': id,
+    'nextRoomType': nextRoomType.name,
+    'rewardType': rewardType.name,
+    'trigram': trigram?.name,
+    'bonusAmount': bonusAmount,
+  };
 
   factory DoorOption.fromJson(Map<String, dynamic> json) {
     final rawId = json['id'];
     final rawNextRoomType = json['nextRoomType'];
     final rawRewardType = json['rewardType'];
-    if (rawId is! num || rawNextRoomType is! String || rawRewardType is! String) {
+    if (rawId is! num ||
+        rawNextRoomType is! String ||
+        rawRewardType is! String) {
       throw const FormatException('DoorOption missing required fields');
     }
     final rawTrigram = json['trigram'];
@@ -92,13 +94,7 @@ class DoorOption {
   }
 }
 
-enum ShopItemKind {
-  healTea,
-  ginsengTea,
-  scrollUpgrade,
-  trigramBoon,
-  insignia,
-}
+enum ShopItemKind { healTea, ginsengTea, scrollUpgrade, trigramBoon, insignia }
 
 class ShopItem {
   const ShopItem({
@@ -132,14 +128,14 @@ class ShopItem {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'kind': kind.name,
-        'title': title,
-        'description': description,
-        'priceWon': priceWon,
-        'trigram': trigram?.name,
-        'purchased': purchased,
-      };
+    'id': id,
+    'kind': kind.name,
+    'title': title,
+    'description': description,
+    'priceWon': priceWon,
+    'trigram': trigram?.name,
+    'purchased': purchased,
+  };
 
   factory ShopItem.fromJson(Map<String, dynamic> json) {
     final rawId = json['id'];
@@ -192,9 +188,9 @@ class RunState {
     this.pendingBoonTrigram,
     this.sanctuaryHealed = false,
     this.pendingScrollUpgrade = false,
-  })  : boons = List.unmodifiable(boons),
-        nextDoors = List.unmodifiable(nextDoors),
-        shopItems = List.unmodifiable(shopItems);
+  }) : boons = List.unmodifiable(boons),
+       nextDoors = List.unmodifiable(nextDoors),
+       shopItems = List.unmodifiable(shopItems);
 
   final int roomIndex;
   final Biome biome;
@@ -272,28 +268,28 @@ class RunState {
   }
 
   Map<String, dynamic> toJson() => {
-        'roomIndex': roomIndex,
-        'biome': biome.name,
-        'roomType': roomType.name,
-        'hp': hp,
-        'maxHp': maxHp,
-        'shield': shield,
-        'revivesLeft': revivesLeft,
-        'furyGauge': furyGauge,
-        'won': won,
-        'pendingInsignias': pendingInsignias,
-        'boons': boons.map((b) => b.toJson()).toList(growable: false),
-        'nextDoors': nextDoors.map((d) => d.toJson()).toList(growable: false),
-        'shopItems': shopItems.map((s) => s.toJson()).toList(growable: false),
-        'roomCleared': roomCleared,
-        'rewardClaimed': rewardClaimed,
-        'elapsedSeconds': elapsedSeconds,
-        'enemiesDefeated': enemiesDefeated,
-        'seed': seed,
-        'pendingBoonTrigram': pendingBoonTrigram?.name,
-        'sanctuaryHealed': sanctuaryHealed,
-        'pendingScrollUpgrade': pendingScrollUpgrade,
-      };
+    'roomIndex': roomIndex,
+    'biome': biome.name,
+    'roomType': roomType.name,
+    'hp': hp,
+    'maxHp': maxHp,
+    'shield': shield,
+    'revivesLeft': revivesLeft,
+    'furyGauge': furyGauge,
+    'won': won,
+    'pendingInsignias': pendingInsignias,
+    'boons': boons.map((b) => b.toJson()).toList(growable: false),
+    'nextDoors': nextDoors.map((d) => d.toJson()).toList(growable: false),
+    'shopItems': shopItems.map((s) => s.toJson()).toList(growable: false),
+    'roomCleared': roomCleared,
+    'rewardClaimed': rewardClaimed,
+    'elapsedSeconds': elapsedSeconds,
+    'enemiesDefeated': enemiesDefeated,
+    'seed': seed,
+    'pendingBoonTrigram': pendingBoonTrigram?.name,
+    'sanctuaryHealed': sanctuaryHealed,
+    'pendingScrollUpgrade': pendingScrollUpgrade,
+  };
 
   factory RunState.fromJson(Map<String, dynamic> json) {
     final rawRoomIndex = json['roomIndex'];
@@ -395,24 +391,26 @@ class RunState {
           ? rawFury.toDouble().clamp(0.0, 100.0)
           : 0.0,
       won: rawWon is num ? rawWon.toInt().clamp(0, 999999) : 0,
-      pendingInsignias:
-          rawInsignias is num ? rawInsignias.toInt().clamp(0, 999999) : 0,
+      pendingInsignias: rawInsignias is num
+          ? rawInsignias.toInt().clamp(0, 999999)
+          : 0,
       boons: boons,
       nextDoors: nextDoors,
       shopItems: shopItems,
       roomCleared: rawRoomCleared is bool ? rawRoomCleared : false,
       rewardClaimed: rawRewardClaimed is bool ? rawRewardClaimed : false,
-      elapsedSeconds: rawElapsed is num && rawElapsed.isFinite && rawElapsed >= 0
+      elapsedSeconds:
+          rawElapsed is num && rawElapsed.isFinite && rawElapsed >= 0
           ? rawElapsed.toDouble()
           : 0.0,
-      enemiesDefeated:
-          rawDefeated is num ? rawDefeated.toInt().clamp(0, 999999) : 0,
+      enemiesDefeated: rawDefeated is num
+          ? rawDefeated.toInt().clamp(0, 999999)
+          : 0,
       seed: rawSeed.toInt(),
       pendingBoonTrigram: rawPendingTrigram is String
           ? Trigram.values.byName(rawPendingTrigram)
           : null,
-      sanctuaryHealed:
-          rawSanctuaryHealed is bool ? rawSanctuaryHealed : false,
+      sanctuaryHealed: rawSanctuaryHealed is bool ? rawSanctuaryHealed : false,
       pendingScrollUpgrade: rawPendingScroll is bool ? rawPendingScroll : false,
     );
   }

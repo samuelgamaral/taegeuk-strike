@@ -18,16 +18,16 @@ class ArenaBounds {
     required this.playableRect,
     List<Rect> obstacles = const [],
     List<Rect> floorHazards = const [],
-  })  : assert(
-          outerWidth >= GameConstants.minArenaWidth,
-          'outerWidth must be >= ${GameConstants.minArenaWidth}',
-        ),
-        assert(
-          outerHeight >= GameConstants.minArenaHeight,
-          'outerHeight must be >= ${GameConstants.minArenaHeight}',
-        ),
-        obstacles = List.unmodifiable(obstacles),
-        floorHazards = List.unmodifiable(floorHazards);
+  }) : assert(
+         outerWidth >= GameConstants.minArenaWidth,
+         'outerWidth must be >= ${GameConstants.minArenaWidth}',
+       ),
+       assert(
+         outerHeight >= GameConstants.minArenaHeight,
+         'outerHeight must be >= ${GameConstants.minArenaHeight}',
+       ),
+       obstacles = List.unmodifiable(obstacles),
+       floorHazards = List.unmodifiable(floorHazards);
 
   final double outerWidth;
   final double outerHeight;

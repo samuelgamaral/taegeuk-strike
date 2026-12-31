@@ -20,7 +20,12 @@ class BoonModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final activeTrigram =
-        trigram ?? offers.where((o) => o.definition != null).firstOrNull?.definition?.trigram;
+        trigram ??
+        offers
+            .where((o) => o.definition != null)
+            .firstOrNull
+            ?.definition
+            ?.trigram;
     final headerColor = activeTrigram != null
         ? taegeukAccentColor(activeTrigram.color)
         : GameConstants.imperialGold;
@@ -247,11 +252,7 @@ class ScrollUpgradeModal extends StatelessWidget {
 }
 
 class _BoonOfferCard extends StatelessWidget {
-  const _BoonOfferCard({
-    super.key,
-    required this.offer,
-    required this.onTap,
-  });
+  const _BoonOfferCard({super.key, required this.offer, required this.onTap});
 
   final BoonOffer offer;
   final VoidCallback onTap;
@@ -397,10 +398,10 @@ class _BoonOfferCard extends StatelessWidget {
                   isGold
                       ? 'Receber Won →'
                       : (offer.kind == BoonOfferKind.replaceSlot
-                          ? 'Trocar Técnica →'
-                          : (offer.kind == BoonOfferKind.upgradeOwned
-                              ? 'Evoluir →'
-                              : 'Escolher →')),
+                            ? 'Trocar Técnica →'
+                            : (offer.kind == BoonOfferKind.upgradeOwned
+                                  ? 'Evoluir →'
+                                  : 'Escolher →')),
                   style: TextStyle(
                     color: borderColor,
                     fontSize: 10.5,

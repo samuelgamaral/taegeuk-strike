@@ -74,6 +74,8 @@ MetaProgress _metaWithBelt(BeltRank belt, {int potenciaLevel = 0}) {
   return MetaProgress(upgrades: upgrades);
 }
 
+late CombatTarget _lastFuryTarget;
+
 void main() {
   late CombatEngine engine;
   late ArenaBounds arena;
@@ -118,104 +120,108 @@ void main() {
   });
 
   group('Core damage pipeline', () {
-    test('Ki hit marks target for 4.0s and Ki Mark boosts melee damage by +25%',
-        () {
-      final meta = MetaProgress.initial();
-      final unmarked = CombatTarget(
-        id: 'e1',
-        position: Vector2(30, 0),
-        hp: 200,
-      );
-      final marked = CombatTarget(
-        id: 'e2',
-        position: Vector2(30, 0),
-        hp: 200,
-      );
+    test(
+      'Ki hit marks target for 4.0s and Ki Mark boosts melee damage by +25%',
+      () {
+        final meta = MetaProgress.initial();
+        final unmarked = CombatTarget(
+          id: 'e1',
+          position: Vector2(30, 0),
+          hp: 200,
+        );
+        final marked = CombatTarget(
+          id: 'e2',
+          position: Vector2(30, 0),
+          hp: 200,
+        );
 
-      final kiResult = engine.resolveKiHit(
-        target: marked,
-        allTargets: [marked],
-        meta: meta,
-        boons: const [],
-        rng: _FixedRandom(0.99),
-      );
-      expect(kiResult.damage, 20);
-      expect(marked.status.isMarked, isTrue);
-      expect(
-        marked.status.kiMarkTimer,
-        closeTo(GameConstants.kiMarkDuration, 1e-6),
-      );
+        final kiResult = engine.resolveKiHit(
+          target: marked,
+          allTargets: [marked],
+          meta: meta,
+          boons: const [],
+          rng: _FixedRandom(0.99),
+        );
+        expect(kiResult.damage, 20);
+        expect(marked.status.isMarked, isTrue);
+        expect(
+          marked.status.kiMarkTimer,
+          closeTo(GameConstants.kiMarkDuration, 1e-6),
+        );
 
-      final normalHit = engine.resolveMeleeHit(
-        swing: _swing(),
-        target: unmarked,
-        allTargets: [unmarked],
-        meta: meta,
-        boons: const [],
-        rng: _FixedRandom(0.99),
-      );
-      final markedHit = engine.resolveMeleeHit(
-        swing: _swing(),
-        target: marked,
-        allTargets: [marked],
-        meta: meta,
-        boons: const [],
-        rng: _FixedRandom(0.99),
-      );
+        final normalHit = engine.resolveMeleeHit(
+          swing: _swing(),
+          target: unmarked,
+          allTargets: [unmarked],
+          meta: meta,
+          boons: const [],
+          rng: _FixedRandom(0.99),
+        );
+        final markedHit = engine.resolveMeleeHit(
+          swing: _swing(),
+          target: marked,
+          allTargets: [marked],
+          meta: meta,
+          boons: const [],
+          rng: _FixedRandom(0.99),
+        );
 
-      expect(normalHit.damage, 18);
-      expect(markedHit.damage, (18 * 1.25).round());
-      expect(markedHit.triggeredEffects, contains('kiMark'));
-    });
+        expect(normalHit.damage, 18);
+        expect(markedHit.damage, (18 * 1.25).round());
+        expect(markedHit.triggeredEffects, contains('kiMark'));
+      },
+    );
 
-    test('Counter-Attack uses AttackSwingEvent.damageScale without double 1.5x',
-        () {
-      final meta = MetaProgress.initial();
-      final kickTarget = CombatTarget(
-        id: 't1',
-        position: Vector2(30, 0),
-        hp: 200,
-      );
-      final dashTarget = CombatTarget(
-        id: 't2',
-        position: Vector2(30, 0),
-        hp: 200,
-      );
+    test(
+      'Counter-Attack uses AttackSwingEvent.damageScale without double 1.5x',
+      () {
+        final meta = MetaProgress.initial();
+        final kickTarget = CombatTarget(
+          id: 't1',
+          position: Vector2(30, 0),
+          hp: 200,
+        );
+        final dashTarget = CombatTarget(
+          id: 't2',
+          position: Vector2(30, 0),
+          hp: 200,
+        );
 
-      // Task 3 MovementController already multiplies damageScale by 1.5x when
-      // isCounterEmpowered == true (kick1 = 1.5, dashKick = 1.25 * 1.5 = 1.875).
-      final kickCounter = engine.resolveMeleeHit(
-        swing: _swing(
-          action: FighterAction.kick1,
-          damageScale: 1.5,
-          isCounterEmpowered: true,
-        ),
-        target: kickTarget,
-        allTargets: [kickTarget],
-        meta: meta,
-        boons: const [],
-        rng: _FixedRandom(0.99),
-      );
-      final dashKickCounter = engine.resolveMeleeHit(
-        swing: _swing(
-          action: FighterAction.dashKick,
-          damageScale: 1.875,
-          isDashKick: true,
-          isCounterEmpowered: true,
-        ),
-        target: dashTarget,
-        allTargets: [dashTarget],
-        meta: meta,
-        boons: const [],
-        rng: _FixedRandom(0.99),
-      );
+        // Task 3 MovementController already multiplies damageScale by 1.5x when
+        // isCounterEmpowered == true (kick1 = 1.5, dashKick = 1.25 * 1.5 = 1.875).
+        final kickCounter = engine.resolveMeleeHit(
+          swing: _swing(
+            action: FighterAction.kick1,
+            damageScale: 1.5,
+            isCounterEmpowered: true,
+          ),
+          target: kickTarget,
+          allTargets: [kickTarget],
+          meta: meta,
+          boons: const [],
+          rng: _FixedRandom(0.99),
+        );
+        final dashKickCounter = engine.resolveMeleeHit(
+          swing: _swing(
+            action: FighterAction.dashKick,
+            damageScale: 1.875,
+            isDashKick: true,
+            isCounterEmpowered: true,
+          ),
+          target: dashTarget,
+          allTargets: [dashTarget],
+          meta: meta,
+          boons: const [],
+          rng: _FixedRandom(0.99),
+        );
 
-      // If 1.5x were double-applied these would be 41 and 51.
-      expect(kickCounter.damage, 27);
-      expect(kickCounter.triggeredEffects, contains('counterAttack'));
-      expect(dashKickCounter.damage, 34);
-      expect(dashKickCounter.triggeredEffects, contains('counterAttack'));
-    });
+        // If 1.5x were double-applied these would be 41 and 51.
+        expect(kickCounter.damage, 27);
+        expect(kickCounter.triggeredEffects, contains('counterAttack'));
+        expect(dashKickCounter.damage, 34);
+        expect(dashKickCounter.triggeredEffects, contains('counterAttack'));
+      },
+    );
 
     test('Critical Hit applies 1.5x according to BeltRank critChance', () {
       final whiteMeta = _metaWithBelt(BeltRank.white);
@@ -224,7 +230,11 @@ void main() {
 
       final tWhite = CombatTarget(id: 'w', position: Vector2(20, 0), hp: 200);
       final tRed = CombatTarget(id: 'r', position: Vector2(20, 0), hp: 200);
-      final tRedMiss = CombatTarget(id: 'rm', position: Vector2(20, 0), hp: 200);
+      final tRedMiss = CombatTarget(
+        id: 'rm',
+        position: Vector2(20, 0),
+        hp: 200,
+      );
       final tBlack = CombatTarget(id: 'b', position: Vector2(20, 0), hp: 200);
 
       final whiteHit = engine.resolveMeleeHit(
@@ -271,9 +281,7 @@ void main() {
       expect(blackCrit.damage, (18 * 1.3 * 1.5).round());
     });
 
-    test(
-        'Monge frontal shield halves frontal light kicks, flanking deals full damage, and breaksGuard shatters shield',
-        () {
+    test('Monge frontal shield halves frontal light kicks, flanking deals full damage, and breaksGuard shatters shield', () {
       final meta = MetaProgress.initial();
 
       final frontMonk = CombatTarget(
@@ -368,9 +376,7 @@ void main() {
     });
 
     test('Potência do Chute scales melee and Ki base damage', () {
-      final meta = MetaProgress(
-        upgrades: {AltarUpgradeId.potenciaDoChute: 3},
-      );
+      final meta = MetaProgress(upgrades: {AltarUpgradeId.potenciaDoChute: 3});
       final target = CombatTarget(id: 'e', position: Vector2(20, 0), hp: 200);
       final melee = engine.resolveMeleeHit(
         swing: _swing(),
@@ -420,68 +426,76 @@ void main() {
       expect(nearWall.hp, 85);
     });
 
-    test('Rarity (1.0 / 1.25 / 1.5) and Pergaminho level (+15%/lvl) scale Boons',
-        () {
-      const common = EquippedBoon(
-        id: BoonId.chamaDoDragao,
-        rarity: BoonRarity.common,
-        level: 1,
-      );
-      const rare = EquippedBoon(
-        id: BoonId.chamaDoDragao,
-        rarity: BoonRarity.rare,
-        level: 1,
-      );
-      const epicLv3 = EquippedBoon(
-        id: BoonId.chamaDoDragao,
-        rarity: BoonRarity.epic,
-        level: 3,
-      );
-
-      double dpsFor(EquippedBoon boon) {
-        final t = CombatTarget(id: 'e', position: Vector2(20, 0), hp: 200);
-        engine.resolveMeleeHit(
-          swing: _swing(),
-          target: t,
-          allTargets: [t],
-          meta: MetaProgress.initial(),
-          boons: [boon],
-          rng: _FixedRandom(0.99),
+    test(
+      'Rarity (1.0 / 1.25 / 1.5) and Pergaminho level (+15%/lvl) scale Boons',
+      () {
+        const common = EquippedBoon(
+          id: BoonId.chamaDoDragao,
+          rarity: BoonRarity.common,
+          level: 1,
         );
-        return t.status.burnDps;
-      }
+        const rare = EquippedBoon(
+          id: BoonId.chamaDoDragao,
+          rarity: BoonRarity.rare,
+          level: 1,
+        );
+        const epicLv3 = EquippedBoon(
+          id: BoonId.chamaDoDragao,
+          rarity: BoonRarity.epic,
+          level: 3,
+        );
 
-      final baseDps = dpsFor(common);
-      expect(dpsFor(rare), closeTo(baseDps * 1.25, 1e-6));
-      expect(dpsFor(epicLv3), closeTo(baseDps * 1.5 * 1.30, 1e-6));
-    });
+        double dpsFor(EquippedBoon boon) {
+          final t = CombatTarget(id: 'e', position: Vector2(20, 0), hp: 200);
+          engine.resolveMeleeHit(
+            swing: _swing(),
+            target: t,
+            allTargets: [t],
+            meta: MetaProgress.initial(),
+            boons: [boon],
+            rng: _FixedRandom(0.99),
+          );
+          return t.status.burnDps;
+        }
+
+        final baseDps = dpsFor(common);
+        expect(dpsFor(rare), closeTo(baseDps * 1.25, 1e-6));
+        expect(dpsFor(epicLv3), closeTo(baseDps * 1.5 * 1.30, 1e-6));
+      },
+    );
   });
 
   group('All 16 Trigram Boons', () {
     // ── GEON ────────────────────────────────────────────────────────────────
-    test('Geon 1: chuteRelampago chains lightning to nearby enemies on kick',
-        () {
-      final primary = CombatTarget(id: 'p', position: Vector2(20, 0), hp: 100);
-      final near = CombatTarget(id: 'n1', position: Vector2(65, 0), hp: 100);
-      final far = CombatTarget(id: 'far', position: Vector2(300, 0), hp: 100);
+    test(
+      'Geon 1: chuteRelampago chains lightning to nearby enemies on kick',
+      () {
+        final primary = CombatTarget(
+          id: 'p',
+          position: Vector2(20, 0),
+          hp: 100,
+        );
+        final near = CombatTarget(id: 'n1', position: Vector2(65, 0), hp: 100);
+        final far = CombatTarget(id: 'far', position: Vector2(300, 0), hp: 100);
 
-      final result = engine.resolveMeleeHit(
-        swing: _swing(),
-        target: primary,
-        allTargets: [primary, near, far],
-        meta: MetaProgress.initial(),
-        boons: const [
-          EquippedBoon(id: BoonId.chuteRelampago, rarity: BoonRarity.common),
-        ],
-        rng: _FixedRandom(0.99),
-      );
+        final result = engine.resolveMeleeHit(
+          swing: _swing(),
+          target: primary,
+          allTargets: [primary, near, far],
+          meta: MetaProgress.initial(),
+          boons: const [
+            EquippedBoon(id: BoonId.chuteRelampago, rarity: BoonRarity.common),
+          ],
+          rng: _FixedRandom(0.99),
+        );
 
-      expect(result.triggeredEffects, contains('chuteRelampago'));
-      expect(result.chainHits.map((h) => h.targetId), contains('n1'));
-      expect(result.chainHits.map((h) => h.targetId), isNot(contains('far')));
-      expect(near.hp, lessThan(100));
-      expect(far.hp, 100);
-    });
+        expect(result.triggeredEffects, contains('chuteRelampago'));
+        expect(result.chainHits.map((h) => h.targetId), contains('n1'));
+        expect(result.chainHits.map((h) => h.targetId), isNot(contains('far')));
+        expect(near.hp, lessThan(100));
+        expect(far.hp, 100);
+      },
+    );
 
     test('Geon 2: passoDoTrovao damages enemies near dash origin', () {
       final near = CombatTarget(id: 'n', position: Vector2(30, 0), hp: 100);
@@ -526,9 +540,7 @@ void main() {
       expect(t4.hp, 100);
     });
 
-    test(
-        'Geon 4: ventoCeleste synergy matches MovementController (+1 dash, +15% speed)',
-        () {
+    test('Geon 4: ventoCeleste synergy matches MovementController (+1 dash, +15% speed)', () {
       const boons = [
         EquippedBoon(id: BoonId.ventoCeleste, rarity: BoonRarity.common),
       ];
@@ -542,9 +554,7 @@ void main() {
     });
 
     // ── RI ──────────────────────────────────────────────────────────────────
-    test(
-        'Ri 1: chamaDoDragao inflicts Burn DoT and ticks accurately across 60 FPS dt',
-        () {
+    test('Ri 1: chamaDoDragao inflicts Burn DoT and ticks accurately across 60 FPS dt', () {
       final target = CombatTarget(id: 'b', position: Vector2(20, 0), hp: 200);
       final hit = engine.resolveMeleeHit(
         swing: _swing(),
@@ -597,42 +607,50 @@ void main() {
       expect(pursuer.status.burnDps, greaterThan(0));
     });
 
-    test('Ri 3: tornadoSolar triggers AoE fire blast applying Burn on Special',
-        () {
-      final primary = CombatTarget(id: 'p', position: Vector2(30, 0), hp: 200);
-      final nearby = CombatTarget(id: 'n', position: Vector2(-35, 0), hp: 200);
-      final far = CombatTarget(id: 'f', position: Vector2(200, 0), hp: 200);
-
-      final hit = engine.resolveMeleeHit(
-        swing: _swing(
-          action: FighterAction.special,
-          origin: Vector2(0, 0),
-          range: 56.0,
-          arcRadians: 2 * pi,
-          damageScale: 1.8,
-          breaksGuard: true,
-        ),
-        target: primary,
-        allTargets: [primary, nearby, far],
-        meta: MetaProgress.initial(),
-        boons: const [
-          EquippedBoon(id: BoonId.tornadoSolar, rarity: BoonRarity.common),
-        ],
-        rng: _FixedRandom(0.99),
-      );
-
-      expect(hit.triggeredEffects, contains('tornadoSolar'));
-      expect(primary.status.isBurning, isTrue);
-      expect(nearby.status.isBurning, isTrue);
-      expect(nearby.hp, lessThan(200));
-      expect(hit.chainHits.map((h) => h.targetId), contains('n'));
-      expect(far.status.isBurning, isFalse);
-      expect(far.hp, 200);
-    });
-
     test(
-        'Ri 3/4: multi-target Special applies tornadoSolar splash once while still firing espiritoArdente on later hits',
-        () {
+      'Ri 3: tornadoSolar triggers AoE fire blast applying Burn on Special',
+      () {
+        final primary = CombatTarget(
+          id: 'p',
+          position: Vector2(30, 0),
+          hp: 200,
+        );
+        final nearby = CombatTarget(
+          id: 'n',
+          position: Vector2(-35, 0),
+          hp: 200,
+        );
+        final far = CombatTarget(id: 'f', position: Vector2(200, 0), hp: 200);
+
+        final hit = engine.resolveMeleeHit(
+          swing: _swing(
+            action: FighterAction.special,
+            origin: Vector2(0, 0),
+            range: 56.0,
+            arcRadians: 2 * pi,
+            damageScale: 1.8,
+            breaksGuard: true,
+          ),
+          target: primary,
+          allTargets: [primary, nearby, far],
+          meta: MetaProgress.initial(),
+          boons: const [
+            EquippedBoon(id: BoonId.tornadoSolar, rarity: BoonRarity.common),
+          ],
+          rng: _FixedRandom(0.99),
+        );
+
+        expect(hit.triggeredEffects, contains('tornadoSolar'));
+        expect(primary.status.isBurning, isTrue);
+        expect(nearby.status.isBurning, isTrue);
+        expect(nearby.hp, lessThan(200));
+        expect(hit.chainHits.map((h) => h.targetId), contains('n'));
+        expect(far.status.isBurning, isFalse);
+        expect(far.hp, 200);
+      },
+    );
+
+    test('Ri 3/4: multi-target Special applies tornadoSolar splash once while still firing espiritoArdente on later hits', () {
       final t1 = CombatTarget(id: 't1', position: Vector2(30, 0), hp: 200);
       final t2 = CombatTarget(
         id: 't2',
@@ -711,9 +729,7 @@ void main() {
       expect(t3.hp, 132);
     });
 
-    test(
-        'Ri 4: espiritoArdente explodes on burning enemy death (DoT and melee kill)',
-        () {
+    test('Ri 4: espiritoArdente explodes on burning enemy death (DoT and melee kill)', () {
       const boons = [
         EquippedBoon(id: BoonId.espiritoArdente, rarity: BoonRarity.common),
       ];
@@ -730,11 +746,10 @@ void main() {
         position: Vector2(30, 0),
         hp: 100,
       );
-      final ticks = engine.tickStatusEffects(
-        1.0,
-        [burningVictim, bystander],
-        boons,
-      );
+      final ticks = engine.tickStatusEffects(1.0, [
+        burningVictim,
+        bystander,
+      ], boons);
       final victimTick = ticks.firstWhere((t) => t.targetId == 'v1');
       expect(victimTick.killed, isTrue);
       expect(victimTick.burnExplosion, isTrue);
@@ -767,27 +782,27 @@ void main() {
     });
 
     // ── GAM ─────────────────────────────────────────────────────────────────
-    test('Gam 1: mareGelida chills target and reduces speedMultiplier by 30%',
-        () {
-      final target = CombatTarget(id: 'c', position: Vector2(20, 0), hp: 100);
-      final hit = engine.resolveMeleeHit(
-        swing: _swing(),
-        target: target,
-        allTargets: [target],
-        meta: MetaProgress.initial(),
-        boons: const [
-          EquippedBoon(id: BoonId.mareGelida, rarity: BoonRarity.common),
-        ],
-        rng: _FixedRandom(0.99),
-      );
-      expect(hit.triggeredEffects, contains('mareGelida'));
-      expect(target.status.isChilled, isTrue);
-      expect(target.status.speedMultiplier, 0.7);
-    });
-
     test(
-        'Gam 2: fluxoSereno leaves frost wake on dash and heals 8 HP + freezes attacker on Perfect Dodge',
-        () {
+      'Gam 1: mareGelida chills target and reduces speedMultiplier by 30%',
+      () {
+        final target = CombatTarget(id: 'c', position: Vector2(20, 0), hp: 100);
+        final hit = engine.resolveMeleeHit(
+          swing: _swing(),
+          target: target,
+          allTargets: [target],
+          meta: MetaProgress.initial(),
+          boons: const [
+            EquippedBoon(id: BoonId.mareGelida, rarity: BoonRarity.common),
+          ],
+          rng: _FixedRandom(0.99),
+        );
+        expect(hit.triggeredEffects, contains('mareGelida'));
+        expect(target.status.isChilled, isTrue);
+        expect(target.status.speedMultiplier, 0.7);
+      },
+    );
+
+    test('Gam 2: fluxoSereno leaves frost wake on dash and heals 8 HP + freezes attacker on Perfect Dodge', () {
       const boons = [
         EquippedBoon(id: BoonId.fluxoSereno, rarity: BoonRarity.common),
       ];
@@ -802,98 +817,103 @@ void main() {
       expect(dashRes.spawnedHazards.first.kind, HazardKind.frost);
 
       final attacker = CombatTarget(id: 'a', position: Vector2(20, 0), hp: 100);
-      final dodgeRes = engine.onPerfectDodge(
-        attacker: attacker,
-        boons: boons,
-      );
+      final dodgeRes = engine.onPerfectDodge(attacker: attacker, boons: boons);
       expect(dodgeRes.healedHp, 8);
       expect(dodgeRes.frozeAttacker, isTrue);
       expect(attacker.status.isFrozen, isTrue);
       expect(attacker.status.speedMultiplier, 0.0);
     });
 
-    test('Gam 3: ondaDeLotus explodes Ki in frost ring chilling nearby enemies',
-        () {
-      final primary = CombatTarget(id: 'p', position: Vector2(20, 0), hp: 100);
-      final near = CombatTarget(id: 'n', position: Vector2(60, 0), hp: 100);
-      final far = CombatTarget(id: 'f', position: Vector2(200, 0), hp: 100);
+    test(
+      'Gam 3: ondaDeLotus explodes Ki in frost ring chilling nearby enemies',
+      () {
+        final primary = CombatTarget(
+          id: 'p',
+          position: Vector2(20, 0),
+          hp: 100,
+        );
+        final near = CombatTarget(id: 'n', position: Vector2(60, 0), hp: 100);
+        final far = CombatTarget(id: 'f', position: Vector2(200, 0), hp: 100);
 
-      final hit = engine.resolveKiHit(
-        target: primary,
-        allTargets: [primary, near, far],
-        meta: MetaProgress.initial(),
-        boons: const [
-          EquippedBoon(id: BoonId.ondaDeLotus, rarity: BoonRarity.common),
-        ],
-        rng: _FixedRandom(0.99),
-      );
+        final hit = engine.resolveKiHit(
+          target: primary,
+          allTargets: [primary, near, far],
+          meta: MetaProgress.initial(),
+          boons: const [
+            EquippedBoon(id: BoonId.ondaDeLotus, rarity: BoonRarity.common),
+          ],
+          rng: _FixedRandom(0.99),
+        );
 
-      expect(hit.triggeredEffects, contains('ondaDeLotus'));
-      expect(primary.status.isChilled, isTrue);
-      expect(near.status.isChilled, isTrue);
-      expect(near.hp, lessThan(100));
-      expect(far.status.isChilled, isFalse);
-    });
-
-    test('Gam 4: fonteDaMontanha heals 12 HP on room clear and boosts max HP +15%',
-        () {
-      const boons = [
-        EquippedBoon(id: BoonId.fonteDaMontanha, rarity: BoonRarity.common),
-      ];
-
-      final clear = engine.onRoomClear(boons: boons);
-      expect(clear.healedHp, 12);
-      expect(clear.maxHpBonusMultiplier, closeTo(1.15, 1e-6));
-      expect(clear.triggeredEffects, contains('fonteDaMontanha'));
-      expect(
-        CombatEngine.computeMaxHp(meta: MetaProgress.initial(), boons: boons),
-        115,
-      );
-    });
-
-    // ── GON ─────────────────────────────────────────────────────────────────
-    test('Gon 1: forcaDaRocha boosts knockback +35% and Wall-Slam +30 (+45 total)',
-        () {
-      const boons = [
-        EquippedBoon(id: BoonId.forcaDaRocha, rarity: BoonRarity.common),
-      ];
-
-      final openTarget = CombatTarget(
-        id: 'open',
-        position: arena.center.clone(),
-        radius: 12,
-        hp: 100,
-      );
-      final startX = openTarget.position.x;
-      final openRes = engine.applyKnockbackAndWallSlam(
-        target: openTarget,
-        pushDelta: Vector2(40, 0),
-        arena: arena,
-        boons: boons,
-      );
-      expect(openRes.wallSlammed, isFalse);
-      expect(openTarget.position.x - startX, closeTo(40 * 1.35, 1e-4));
-
-      final wallTarget = CombatTarget(
-        id: 'wall',
-        position: Vector2(arena.playableRect.right - 14, arena.center.y),
-        radius: 12,
-        hp: 100,
-      );
-      final wallRes = engine.applyKnockbackAndWallSlam(
-        target: wallTarget,
-        pushDelta: Vector2(40, 0),
-        arena: arena,
-        boons: boons,
-      );
-      expect(wallRes.wallSlammed, isTrue);
-      expect(wallRes.wallSlamDamage, 45);
-      expect(wallTarget.hp, 55);
-    });
+        expect(hit.triggeredEffects, contains('ondaDeLotus'));
+        expect(primary.status.isChilled, isTrue);
+        expect(near.status.isChilled, isTrue);
+        expect(near.hp, lessThan(100));
+        expect(far.status.isChilled, isFalse);
+      },
+    );
 
     test(
-        'Gon 2: muralhaDeJade grants 15-HP shield capped at 20 per room and refreshes on room clear',
-        () {
+      'Gam 4: fonteDaMontanha heals 12 HP on room clear and boosts max HP +15%',
+      () {
+        const boons = [
+          EquippedBoon(id: BoonId.fonteDaMontanha, rarity: BoonRarity.common),
+        ];
+
+        final clear = engine.onRoomClear(boons: boons);
+        expect(clear.healedHp, 12);
+        expect(clear.maxHpBonusMultiplier, closeTo(1.15, 1e-6));
+        expect(clear.triggeredEffects, contains('fonteDaMontanha'));
+        expect(
+          CombatEngine.computeMaxHp(meta: MetaProgress.initial(), boons: boons),
+          115,
+        );
+      },
+    );
+
+    // ── GON ─────────────────────────────────────────────────────────────────
+    test(
+      'Gon 1: forcaDaRocha boosts knockback +35% and Wall-Slam +30 (+45 total)',
+      () {
+        const boons = [
+          EquippedBoon(id: BoonId.forcaDaRocha, rarity: BoonRarity.common),
+        ];
+
+        final openTarget = CombatTarget(
+          id: 'open',
+          position: arena.center.clone(),
+          radius: 12,
+          hp: 100,
+        );
+        final startX = openTarget.position.x;
+        final openRes = engine.applyKnockbackAndWallSlam(
+          target: openTarget,
+          pushDelta: Vector2(40, 0),
+          arena: arena,
+          boons: boons,
+        );
+        expect(openRes.wallSlammed, isFalse);
+        expect(openTarget.position.x - startX, closeTo(40 * 1.35, 1e-4));
+
+        final wallTarget = CombatTarget(
+          id: 'wall',
+          position: Vector2(arena.playableRect.right - 14, arena.center.y),
+          radius: 12,
+          hp: 100,
+        );
+        final wallRes = engine.applyKnockbackAndWallSlam(
+          target: wallTarget,
+          pushDelta: Vector2(40, 0),
+          arena: arena,
+          boons: boons,
+        );
+        expect(wallRes.wallSlammed, isTrue);
+        expect(wallRes.wallSlamDamage, 45);
+        expect(wallTarget.hp, 55);
+      },
+    );
+
+    test('Gon 2: muralhaDeJade grants 15-HP shield capped at 20 per room and refreshes on room clear', () {
       const commonJade = [
         EquippedBoon(id: BoonId.muralhaDeJade, rarity: BoonRarity.common),
       ];
@@ -996,9 +1016,7 @@ void main() {
       expect(target.status.speedMultiplier, 0.0);
     });
 
-    test(
-        'Gon 4: posturaInabalavel deals +30% vs marked/stunned/chilled/frozen and cuts incoming damage by 15%',
-        () {
+    test('Gon 4: posturaInabalavel deals +30% vs marked/stunned/chilled/frozen and cuts incoming damage by 15%', () {
       const boons = [
         EquippedBoon(id: BoonId.posturaInabalavel, rarity: BoonRarity.common),
       ];
@@ -1072,6 +1090,104 @@ void main() {
       );
       expect(takenUnmitigated.shieldAbsorbed, 12);
       expect(takenUnmitigated.hpDamage, 8);
+    });
+  });
+
+  group('Taegeuk Fury dominant Trigram', () {
+    EquippedBoon b(BoonId id) =>
+        EquippedBoon(id: id, rarity: BoonRarity.common);
+
+    HitResult furyHit(
+      List<EquippedBoon> boons, {
+      bool boss = false,
+      CombatTarget? other,
+    }) {
+      final target = CombatTarget(
+        id: 't',
+        position: Vector2(20, 0),
+        hp: 5000,
+        isBoss: boss,
+      );
+      _lastFuryTarget = target;
+      return engine.resolveMeleeHit(
+        swing: _swing(action: FighterAction.fury, arcRadians: 2 * pi),
+        target: target,
+        allTargets: [target, ?other],
+        meta: MetaProgress(),
+        boons: boons,
+        rng: _FixedRandom(0.99),
+      );
+    }
+
+    test('no boons is pure kinetic', () {
+      final r = furyHit(const []);
+      expect(r.triggeredEffects.where((e) => e.startsWith('fury_')), isEmpty);
+      expect(_lastFuryTarget.status.isBurning, isFalse);
+      expect(_lastFuryTarget.status.isStunned, isFalse);
+    });
+
+    test('Geon chains lightning to nearest other target', () {
+      final other = CombatTarget(id: 'o', position: Vector2(60, 0), hp: 500);
+      final r = furyHit([b(BoonId.chuteRelampago)], other: other);
+      expect(r.triggeredEffects, contains('fury_geon'));
+      expect(r.chainHits.single.targetId, 'o');
+      expect(other.hp, lessThan(500));
+    });
+
+    test('Ri burns', () {
+      final r = furyHit([b(BoonId.tornadoSolar)]);
+      expect(r.triggeredEffects, contains('fury_ri'));
+      expect(_lastFuryTarget.status.isBurning, isTrue);
+    });
+
+    test('Gam chills and freezes non-boss only', () {
+      var r = furyHit([b(BoonId.mareGelida)]);
+      expect(r.triggeredEffects, contains('fury_gam'));
+      expect(_lastFuryTarget.status.isChilled, isTrue);
+      expect(_lastFuryTarget.status.isFrozen, isTrue);
+      r = furyHit([b(BoonId.mareGelida)], boss: true);
+      expect(_lastFuryTarget.status.isChilled, isTrue);
+      expect(_lastFuryTarget.status.isFrozen, isFalse);
+    });
+
+    test('Gon stuns 1.0s, 0.5s on boss', () {
+      var r = furyHit([b(BoonId.forcaDaRocha)]);
+      expect(r.triggeredEffects, contains('fury_gon'));
+      expect(_lastFuryTarget.status.stunTimer, closeTo(1.0, 1e-9));
+      furyHit([b(BoonId.forcaDaRocha)], boss: true);
+      expect(_lastFuryTarget.status.stunTimer, closeTo(0.5, 1e-9));
+    });
+
+    test('dominant trigram by count and tie uses first owned', () {
+      expect(
+        CombatEngine.dominantTrigram([
+          b(BoonId.tornadoSolar),
+          b(BoonId.mareGelida),
+          b(BoonId.fluxoSereno),
+        ]),
+        Trigram.gam,
+      );
+      expect(
+        CombatEngine.dominantTrigram([
+          b(BoonId.mareGelida),
+          b(BoonId.tornadoSolar),
+        ]),
+        Trigram.gam,
+      );
+      expect(CombatEngine.dominantTrigram(const []), isNull);
+    });
+
+    test('non-fury swings do not trigger fury effects', () {
+      final target = CombatTarget(id: 't', position: Vector2(20, 0), hp: 500);
+      final r = engine.resolveMeleeHit(
+        swing: _swing(),
+        target: target,
+        allTargets: [target],
+        meta: MetaProgress(),
+        boons: [b(BoonId.forcaDaRocha)],
+        rng: _FixedRandom(0.99),
+      );
+      expect(r.triggeredEffects.where((e) => e.startsWith('fury_')), isEmpty);
     });
   });
 }

@@ -2221,7 +2221,7 @@ def _bgm_korea() -> List[float]:
                 idx = (start + j) % n
                 lt = j / SR
                 ph += (58.0 + 110.0 * math.exp(-lt * 24.0)) / SR
-                out[idx] += _tri(ph) * math.exp(-lt * 15.0) * amp
+                out[idx] += _tri(ph) * math.exp(-lt * 15.0) * amp * min(1.0, lt / 0.002)
         # Crisp yeolchae bamboo stick click on 2, 4, 7
         if beat in (2, 4, 7):
             for j in range(int(0.05 * SR)):

@@ -51,13 +51,15 @@ class FighterComponent extends PositionComponent {
     // 1. Dash afterimages drawn in local coordinates relative to current pos.
     final dashFrame = atlas?.heroFrame('dash');
     for (final ghost in controller.ghosts) {
-      final t = (1.0 - ghost.age / MovementController.dashGhostLifetime)
-          .clamp(0.0, 1.0);
+      final t = (1.0 - ghost.age / MovementController.dashGhostLifetime).clamp(
+        0.0,
+        1.0,
+      );
       final ghostTint = ghost.golden
           ? GameConstants.imperialGold
-          : (controller.facing.x >= 0
-              ? GameConstants.taegeukCrimson
-              : GameConstants.royalBlue);
+          : (ghost.facing.x >= 0
+                ? GameConstants.taegeukCrimson
+                : GameConstants.royalBlue);
       final localPos = ghost.position - position;
       if (dashFrame != null) {
         dashFrame.draw(
@@ -110,7 +112,8 @@ class FighterComponent extends PositionComponent {
     final frameKey = _selectFrameKey();
     final heroFrame = atlas?.heroFrame(frameKey);
     final beltFrame = atlas?.beltFrame(frameKey);
-    final invulnBlink = controller.isInvulnerable &&
+    final invulnBlink =
+        controller.isInvulnerable &&
         controller.action != FighterAction.dash &&
         controller.action != FighterAction.fury &&
         ((_animTime * 24).floor().isEven);

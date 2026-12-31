@@ -69,10 +69,7 @@ Future<_SpyTaegeukGame> _createSpyGame() async {
   return _SpyTaegeukGame(storage: StorageService(prefs));
 }
 
-Widget _wrapControls({
-  required TaegeukGame game,
-  required HudSnapshot hud,
-}) {
+Widget _wrapControls({required TaegeukGame game, required HudSnapshot hud}) {
   return MaterialApp(
     home: Scaffold(
       body: SizedBox.expand(

@@ -78,10 +78,7 @@ class AttackSwingEvent {
 
 /// Projectile spawn payload emitted when casting *Kihap* (Onda de Ki).
 class KiCastEvent {
-  KiCastEvent({
-    required this.origin,
-    required this.direction,
-  });
+  KiCastEvent({required this.origin, required this.direction});
 
   final Vector2 origin;
   final Vector2 direction;
@@ -155,11 +152,11 @@ class MovementController {
     MetaProgress? meta,
     List<EquippedBoon> boons = const [],
     double initialFury = 0.0,
-  })  : _position = initialPosition?.clone() ?? Vector2.zero(),
-        _facing = _normalizeOrDefault(initialFacing, Vector2(1.0, 0.0)),
-        _meta = meta ?? MetaProgress.initial(),
-        _boons = List.unmodifiable(boons),
-        _furyGauge = initialFury.isFinite ? initialFury.clamp(0.0, 100.0) : 0.0 {
+  }) : _position = initialPosition?.clone() ?? Vector2.zero(),
+       _facing = _normalizeOrDefault(initialFacing, Vector2(1.0, 0.0)),
+       _meta = meta ?? MetaProgress.initial(),
+       _boons = List.unmodifiable(boons),
+       _furyGauge = initialFury.isFinite ? initialFury.clamp(0.0, 100.0) : 0.0 {
     _dashCharges = maxDashCharges;
     _kiCharges = maxKiCharges;
   }
@@ -313,8 +310,10 @@ class MovementController {
       : (_dashRechargeTimer / GameConstants.dashRechargeTime).clamp(0.0, 1.0);
 
   int get kiCharges => _kiCharges;
-  int get maxKiCharges => _meta.maxKiCharges
-      .clamp(GameConstants.kiBaseCharges, GameConstants.maxKiChargesCap);
+  int get maxKiCharges => _meta.maxKiCharges.clamp(
+    GameConstants.kiBaseCharges,
+    GameConstants.maxKiChargesCap,
+  );
 
   double get kiRechargeProgress => _kiCharges >= maxKiCharges
       ? 0.0
@@ -340,10 +339,7 @@ class MovementController {
 
   /// Updates permanent Altar/Belt modifiers and equipped Boons mid-run without
   /// exceeding hard resource caps.
-  void applyLoadout({
-    MetaProgress? meta,
-    List<EquippedBoon>? boons,
-  }) {
+  void applyLoadout({MetaProgress? meta, List<EquippedBoon>? boons}) {
     final prevMaxDash = maxDashCharges;
     final prevMaxKi = maxKiCharges;
 
@@ -352,7 +348,10 @@ class MovementController {
 
     final nextMaxDash = maxDashCharges;
     if (nextMaxDash > prevMaxDash) {
-      _dashCharges = min(nextMaxDash, _dashCharges + (nextMaxDash - prevMaxDash));
+      _dashCharges = min(
+        nextMaxDash,
+        _dashCharges + (nextMaxDash - prevMaxDash),
+      );
     } else {
       _dashCharges = _dashCharges.clamp(0, nextMaxDash);
     }
@@ -548,8 +547,10 @@ class MovementController {
       _velocity = simDt > 0.0
           ? (_position - startPos) / simDt
           : _dashDir *
-              (GameConstants.dashDistance * 2.0 * (1.0 - u1) /
-                  GameConstants.dashDuration);
+                (GameConstants.dashDistance *
+                    2.0 *
+                    (1.0 - u1) /
+                    GameConstants.dashDuration);
 
       // Emit exactly 4 evenly-spaced afterimages across the dash regardless of
       // frame rate by interpolating along the eased displacement fraction.
@@ -595,7 +596,9 @@ class MovementController {
       final prevTime = _actionTimer;
       final nextTime = prevTime + simDt;
 
-      if (spec != null && spec.lungeDistance > 0.0 && spec.lungeDuration > 0.0) {
+      if (spec != null &&
+          spec.lungeDistance > 0.0 &&
+          spec.lungeDuration > 0.0) {
         final u0 = (prevTime / spec.lungeDuration).clamp(0.0, 1.0);
         final u1 = (nextTime / spec.lungeDuration).clamp(0.0, 1.0);
         final stepDist =
@@ -752,19 +755,21 @@ class MovementController {
   }
 
   bool _canBufferAction(BufferedAction action) => switch (action) {
-        BufferedAction.fury => _furyGauge >= _maxFury,
-        BufferedAction.dash => _dashCharges > 0 ||
-            (maxDashCharges > 0 &&
-                (GameConstants.dashRechargeTime - _dashRechargeTimer) <=
-                    GameConstants.inputBufferDuration),
-        BufferedAction.special =>
-          _specialCooldown <= GameConstants.inputBufferDuration,
-        BufferedAction.ki => _kiCharges > 0 ||
-            (maxKiCharges > 0 &&
-                (kiRechargeDuration - _kiRechargeTimer) <=
-                    GameConstants.inputBufferDuration),
-        BufferedAction.kick => true,
-      };
+    BufferedAction.fury => _furyGauge >= _maxFury,
+    BufferedAction.dash =>
+      _dashCharges > 0 ||
+          (maxDashCharges > 0 &&
+              (GameConstants.dashRechargeTime - _dashRechargeTimer) <=
+                  GameConstants.inputBufferDuration),
+    BufferedAction.special =>
+      _specialCooldown <= GameConstants.inputBufferDuration,
+    BufferedAction.ki =>
+      _kiCharges > 0 ||
+          (maxKiCharges > 0 &&
+              (kiRechargeDuration - _kiRechargeTimer) <=
+                  GameConstants.inputBufferDuration),
+    BufferedAction.kick => true,
+  };
 
   void _consumeBuffer() {
     _bufferedAction = null;
@@ -828,7 +833,8 @@ class MovementController {
   }) {
     if (_action == FighterAction.hurt) return null;
 
-    final candidate = _bufferedAction ??
+    final candidate =
+        _bufferedAction ??
         (input.kickHeld && _isFreeState ? BufferedAction.kick : null);
     if (candidate == null) return null;
 
@@ -869,9 +875,11 @@ class MovementController {
         return null;
 
       case BufferedAction.kick:
-        final inSecondHalfOfDash = _action == FighterAction.dash &&
+        final inSecondHalfOfDash =
+            _action == FighterAction.dash &&
             _actionTimer >= GameConstants.dashDuration * 0.5;
-        if (inSecondHalfOfDash || (_isFreeState && _dashKickWindowTimer > 0.0)) {
+        if (inSecondHalfOfDash ||
+            (_isFreeState && _dashKickWindowTimer > 0.0)) {
           _consumeBuffer();
           _dashKickWindowTimer = 0.0;
           return _startAttack(
@@ -1023,8 +1031,7 @@ class MovementController {
 
     if (nearbyEnemyPositions.isEmpty) return baseDir;
 
-    final maxHalfAngle =
-        GameConstants.softAimHalfAngleDegrees * pi / 180.0;
+    final maxHalfAngle = GameConstants.softAimHalfAngleDegrees * pi / 180.0;
     const maxRange = GameConstants.softAimRange;
     const maxRangeSq = maxRange * maxRange;
 
@@ -1056,7 +1063,10 @@ class MovementController {
     // overriding an explicit stick pointing away from it (> +/-35 deg).
     final baseAngle = atan2(baseDir.y, baseDir.x);
     final targetAngle = atan2(bestEnemyDir.y, bestEnemyDir.x);
-    final diff = atan2(sin(targetAngle - baseAngle), cos(targetAngle - baseAngle));
+    final diff = atan2(
+      sin(targetAngle - baseAngle),
+      cos(targetAngle - baseAngle),
+    );
     final nudgedAngle = baseAngle + diff * _softAimBlend;
     return Vector2(cos(nudgedAngle), sin(nudgedAngle));
   }
@@ -1067,7 +1077,8 @@ class MovementController {
       return Vector2.zero();
     }
     final clamped = min(1.0, mag);
-    final scaled = (clamped - GameConstants.joystickDeadzone) /
+    final scaled =
+        (clamped - GameConstants.joystickDeadzone) /
         (1.0 - GameConstants.joystickDeadzone);
     return (rawStick / mag) * scaled;
   }
@@ -1101,14 +1112,14 @@ class MovementController {
       action == FighterAction.dashKick;
 
   static _ActionSpec? _specFor(FighterAction action) => switch (action) {
-        FighterAction.kick1 => _kick1Spec,
-        FighterAction.kick2 => _kick2Spec,
-        FighterAction.kick3 => _kick3Spec,
-        FighterAction.dashKick => _dashKickSpec,
-        FighterAction.special => _specialSpec,
-        FighterAction.fury => _furySpec,
-        _ => null,
-      };
+    FighterAction.kick1 => _kick1Spec,
+    FighterAction.kick2 => _kick2Spec,
+    FighterAction.kick3 => _kick3Spec,
+    FighterAction.dashKick => _dashKickSpec,
+    FighterAction.special => _specialSpec,
+    FighterAction.fury => _furySpec,
+    _ => null,
+  };
 }
 
 class _ActionOutcome {

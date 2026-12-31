@@ -30,12 +30,10 @@ enum HapticKind { light, medium, heavy, selection }
 /// Offline retro WAV audio & native Android haptics service obeying
 /// [MetaProgress] toggles and safely no-oping when [testMode] is true.
 class AudioService {
-  AudioService({
-    MetaProgress? meta,
-    this.testMode = false,
-  })  : _sfxEnabled = meta?.sfxEnabled ?? true,
-        _musicEnabled = meta?.musicEnabled ?? true,
-        _hapticsEnabled = meta?.hapticsEnabled ?? true;
+  AudioService({MetaProgress? meta, this.testMode = false})
+    : _sfxEnabled = meta?.sfxEnabled ?? true,
+      _musicEnabled = meta?.musicEnabled ?? true,
+      _hapticsEnabled = meta?.hapticsEnabled ?? true;
 
   static const String bgmFileName = 'bgm_korea.wav';
   static const double bgmVolume = 0.40;

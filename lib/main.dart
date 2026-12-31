@@ -26,10 +26,7 @@ Future<void> main() async {
 }
 
 class TaegeukStrikeApp extends StatelessWidget {
-  const TaegeukStrikeApp({
-    super.key,
-    required this.storage,
-  });
+  const TaegeukStrikeApp({super.key, required this.storage});
 
   final StorageService storage;
 
@@ -53,10 +50,7 @@ class TaegeukStrikeApp extends StatelessWidget {
 }
 
 class GameShell extends StatefulWidget {
-  const GameShell({
-    super.key,
-    required this.storage,
-  });
+  const GameShell({super.key, required this.storage});
 
   final StorageService storage;
 
@@ -66,7 +60,6 @@ class GameShell extends StatefulWidget {
 
 class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
   late final TaegeukGame _game;
-  bool _recordsOpenedFromTitle = false;
 
   @override
   void initState() {
@@ -117,18 +110,15 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
                         totalRooms: hud.totalRooms,
                         sfxEnabled: hud.sfxEnabled,
                         onEnterDojang: () {
-                          _recordsOpenedFromTitle = false;
                           _game.enterDojang();
                         },
                         onContinueRun: () {
-                          _recordsOpenedFromTitle = false;
                           _game.continueSavedRun();
                         },
                         onAbandonRun: () {
                           _game.abandonSavedRun();
                         },
                         onOpenRecords: () {
-                          _recordsOpenedFromTitle = true;
                           _game.openOverlay(GameOverlayState.records);
                         },
                         onToggleAudio: () {
@@ -170,14 +160,7 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
                     case GameOverlayState.records:
                       return RecordsModal(
                         meta: hud.meta,
-                        onClose: () {
-                          if (_recordsOpenedFromTitle) {
-                            _recordsOpenedFromTitle = false;
-                            _game.returnToTitle();
-                          } else {
-                            _game.closeOverlay();
-                          }
-                        },
+                        onClose: _game.closeOverlay,
                       );
 
                     case GameOverlayState.merchant:

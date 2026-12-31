@@ -163,7 +163,8 @@ void main() {
 
       // Player is 40px ahead and 40 degrees off-axis (inside pi*0.85 frontal cone).
       final angle = 40.0 * pi / 180.0;
-      final frontPlayer = enemy.position + Vector2(cos(angle), sin(angle)) * 40.0;
+      final frontPlayer =
+          enemy.position + Vector2(cos(angle), sin(angle)) * 40.0;
       controller.updateEnemy(enemy, 0.02, frontPlayer, arena);
 
       expect(enemy.aiState, EnemyAIState.telegraph);
@@ -201,7 +202,10 @@ void main() {
 
   group('guardaRealLanca (Mini-Boss)', () {
     test('isBoss true, alternates spear thrust and 180 coneSweep, summons reinforcements once at <= 50% HP', () {
-      final bossArena = ArenaLayouts.forBiome(Biome.hanokCourtyard, isBossRoom: true);
+      final bossArena = ArenaLayouts.forBiome(
+        Biome.hanokCourtyard,
+        isBossRoom: true,
+      );
       final boss = EnemyInstance.create(
         id: 'mini_boss',
         type: EnemyType.guardaRealLanca,
@@ -230,7 +234,12 @@ void main() {
 
       // Drop HP to exactly 50% -> summons reinforcements once.
       boss.hp = boss.maxHp ~/ 2;
-      final summonOut = controller.updateEnemy(boss, 0.02, playerPos, bossArena);
+      final summonOut = controller.updateEnemy(
+        boss,
+        0.02,
+        playerPos,
+        bossArena,
+      );
       expect(boss.summonedReinforcements, isTrue);
       expect(summonOut.summonedEnemies, isNotEmpty);
       for (final s in summonOut.summonedEnemies) {
@@ -244,7 +253,10 @@ void main() {
     });
 
     test('does not summon reinforcements if killed in one blow', () {
-      final bossArena = ArenaLayouts.forBiome(Biome.hanokCourtyard, isBossRoom: true);
+      final bossArena = ArenaLayouts.forBiome(
+        Biome.hanokCourtyard,
+        isBossRoom: true,
+      );
       final boss = EnemyInstance.create(
         id: 'mini_boss_dead',
         type: EnemyType.guardaRealLanca,
@@ -252,7 +264,12 @@ void main() {
       );
       boss.hp = 0;
 
-      final out = controller.updateEnemy(boss, 0.02, bossArena.center, bossArena);
+      final out = controller.updateEnemy(
+        boss,
+        0.02,
+        bossArena.center,
+        bossArena,
+      );
       expect(boss.aiState, EnemyAIState.dead);
       expect(out.summonedEnemies, isEmpty);
       expect(boss.summonedReinforcements, isFalse);
@@ -261,7 +278,10 @@ void main() {
 
   group('graoMestreBaekho (Final Boss)', () {
     test('transitions to bossPhase 2 at <= 50% HP, spawns 2 baekhoClones once, and fires 4-way Trigram crossWave', () {
-      final bossArena = ArenaLayouts.forBiome(Biome.mountainTemple, isBossRoom: true);
+      final bossArena = ArenaLayouts.forBiome(
+        Biome.mountainTemple,
+        isBossRoom: true,
+      );
       final boss = EnemyInstance.create(
         id: 'baekho',
         type: EnemyType.graoMestreBaekho,
@@ -294,7 +314,12 @@ void main() {
       }
 
       // Does not spawn more clones or re-trigger Phase 2.
-      final followOut = controller.updateEnemy(boss, 0.02, playerPos, bossArena);
+      final followOut = controller.updateEnemy(
+        boss,
+        0.02,
+        playerPos,
+        bossArena,
+      );
       expect(followOut.triggeredPhase2, isFalse);
       expect(followOut.summonedEnemies, isEmpty);
 
@@ -315,7 +340,10 @@ void main() {
     });
 
     test('Phase 1 executes martial dash, crescent kick projectile, and circleAoe shockwave', () {
-      final bossArena = ArenaLayouts.forBiome(Biome.mountainTemple, isBossRoom: true);
+      final bossArena = ArenaLayouts.forBiome(
+        Biome.mountainTemple,
+        isBossRoom: true,
+      );
       final boss = EnemyInstance.create(
         id: 'baekho_p1',
         type: EnemyType.graoMestreBaekho,
@@ -428,12 +456,18 @@ void main() {
       final e1 = EnemyInstance.create(
         id: 's1',
         type: EnemyType.recrutaSombrio,
-        position: Vector2(arena.playableRect.left + 12, arena.playableRect.top + 12),
+        position: Vector2(
+          arena.playableRect.left + 12,
+          arena.playableRect.top + 12,
+        ),
       );
       final e2 = EnemyInstance.create(
         id: 's2',
         type: EnemyType.recrutaSombrio,
-        position: Vector2(arena.playableRect.left + 12, arena.playableRect.top + 12),
+        position: Vector2(
+          arena.playableRect.left + 12,
+          arena.playableRect.top + 12,
+        ),
       );
       final enemies = [e1, e2];
 
@@ -444,6 +478,27 @@ void main() {
       expect(_isInsidePlayable(e2, arena), isTrue);
     });
 
+    test('separation ignores enemies in telegraph or attack state', () {
+      for (final state in [EnemyAIState.telegraph, EnemyAIState.attack]) {
+        final pos = Vector2(arena.center.x, arena.center.y);
+        final e1 = EnemyInstance.create(
+          id: 'c1',
+          type: EnemyType.recrutaSombrio,
+          position: pos,
+        )..aiState = state;
+        final e2 = EnemyInstance.create(
+          id: 'c2',
+          type: EnemyType.recrutaSombrio,
+          position: pos + Vector2(2, 0),
+        );
+        final p1 = e1.position.clone();
+        final p2 = e2.position.clone();
+        EnemyAIController.applySeparation([e1, e2], arena, 0.05);
+        expect(e1.position, p1);
+        expect(e2.position, p2);
+      }
+    });
+
     test('high-speed blink-dash stays strictly inside playableRect', () {
       final edgeAssassin = EnemyInstance.create(
         id: 'b_edge',
@@ -451,26 +506,32 @@ void main() {
         position: Vector2(arena.playableRect.right - 20, arena.center.y),
         initialCooldown: 0.0,
       );
-      final outsidePlayer = Vector2(arena.playableRect.right + 80, arena.center.y);
+      final outsidePlayer = Vector2(
+        arena.playableRect.right + 80,
+        arena.center.y,
+      );
 
       _stepFor(controller, edgeAssassin, 0.65, outsidePlayer, arena);
       expect(_isInsidePlayable(edgeAssassin, arena), isTrue);
     });
 
-    test('EnemyThreatHitbox.containsCircle respects range and angular cone', () {
-      final cone = EnemyThreatHitbox(
-        sourceEnemyId: 'boss',
-        shape: TelegraphShape.coneSweep,
-        origin: Vector2(100, 100),
-        direction: Vector2(1, 0),
-        range: 60,
-        arcRadians: pi,
-        damage: 20,
-      );
-      expect(cone.containsCircle(Vector2(140, 100), 10), isTrue);
-      expect(cone.containsCircle(Vector2(100, 150), 10), isTrue);
-      expect(cone.containsCircle(Vector2(55, 100), 10), isFalse);
-      expect(cone.containsCircle(Vector2(190, 100), 10), isFalse);
-    });
+    test(
+      'EnemyThreatHitbox.containsCircle respects range and angular cone',
+      () {
+        final cone = EnemyThreatHitbox(
+          sourceEnemyId: 'boss',
+          shape: TelegraphShape.coneSweep,
+          origin: Vector2(100, 100),
+          direction: Vector2(1, 0),
+          range: 60,
+          arcRadians: pi,
+          damage: 20,
+        );
+        expect(cone.containsCircle(Vector2(140, 100), 10), isTrue);
+        expect(cone.containsCircle(Vector2(100, 150), 10), isTrue);
+        expect(cone.containsCircle(Vector2(55, 100), 10), isFalse);
+        expect(cone.containsCircle(Vector2(190, 100), 10), isFalse);
+      },
+    );
   });
 }

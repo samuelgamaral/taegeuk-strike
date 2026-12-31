@@ -18,61 +18,64 @@ void main() {
       expect(BeltRank.fromTotalRanks(15), BeltRank.black);
     });
 
-    test('each Belt milestone uses exact spec thresholds, colors, and passives', () {
-      expect(BeltRank.white.minTotalRanks, 0);
-      expect(BeltRank.white.displayName, 'Faixa Branca');
-      expect(BeltRank.white.beltColor, GameConstants.dobokWhite);
-      expect(BeltRank.white.moveSpeedBonus, 0.0);
-      expect(BeltRank.white.insigniaBonus, 0.0);
-      expect(BeltRank.white.furyGainBonus, 0.0);
-      expect(BeltRank.white.critChance, 0.0);
-      expect(BeltRank.white.hasGoldenDashAura, isFalse);
+    test(
+      'each Belt milestone uses exact spec thresholds, colors, and passives',
+      () {
+        expect(BeltRank.white.minTotalRanks, 0);
+        expect(BeltRank.white.displayName, 'Faixa Branca');
+        expect(BeltRank.white.beltColor, GameConstants.dobokWhite);
+        expect(BeltRank.white.moveSpeedBonus, 0.0);
+        expect(BeltRank.white.insigniaBonus, 0.0);
+        expect(BeltRank.white.furyGainBonus, 0.0);
+        expect(BeltRank.white.critChance, 0.0);
+        expect(BeltRank.white.hasGoldenDashAura, isFalse);
 
-      expect(BeltRank.yellow.minTotalRanks, 1);
-      expect(BeltRank.yellow.displayName, 'Faixa Amarela');
-      expect(BeltRank.yellow.beltColor, GameConstants.imperialGold);
-      expect(BeltRank.yellow.moveSpeedBonus, 0.05);
-      expect(BeltRank.yellow.insigniaBonus, 0.0);
-      expect(BeltRank.yellow.furyGainBonus, 0.0);
-      expect(BeltRank.yellow.critChance, 0.0);
-      expect(BeltRank.yellow.hasGoldenDashAura, isFalse);
+        expect(BeltRank.yellow.minTotalRanks, 1);
+        expect(BeltRank.yellow.displayName, 'Faixa Amarela');
+        expect(BeltRank.yellow.beltColor, GameConstants.imperialGold);
+        expect(BeltRank.yellow.moveSpeedBonus, 0.05);
+        expect(BeltRank.yellow.insigniaBonus, 0.0);
+        expect(BeltRank.yellow.furyGainBonus, 0.0);
+        expect(BeltRank.yellow.critChance, 0.0);
+        expect(BeltRank.yellow.hasGoldenDashAura, isFalse);
 
-      expect(BeltRank.green.minTotalRanks, 3);
-      expect(BeltRank.green.displayName, 'Faixa Verde');
-      expect(BeltRank.green.beltColor, GameConstants.dancheongJade);
-      expect(BeltRank.green.moveSpeedBonus, 0.05);
-      expect(BeltRank.green.insigniaBonus, 0.10);
-      expect(BeltRank.green.furyGainBonus, 0.0);
-      expect(BeltRank.green.critChance, 0.0);
-      expect(BeltRank.green.hasGoldenDashAura, isFalse);
+        expect(BeltRank.green.minTotalRanks, 3);
+        expect(BeltRank.green.displayName, 'Faixa Verde');
+        expect(BeltRank.green.beltColor, GameConstants.dancheongJade);
+        expect(BeltRank.green.moveSpeedBonus, 0.05);
+        expect(BeltRank.green.insigniaBonus, 0.10);
+        expect(BeltRank.green.furyGainBonus, 0.0);
+        expect(BeltRank.green.critChance, 0.0);
+        expect(BeltRank.green.hasGoldenDashAura, isFalse);
 
-      expect(BeltRank.blue.minTotalRanks, 5);
-      expect(BeltRank.blue.displayName, 'Faixa Azul');
-      expect(BeltRank.blue.beltColor, GameConstants.royalBlue);
-      expect(BeltRank.blue.moveSpeedBonus, 0.05);
-      expect(BeltRank.blue.insigniaBonus, 0.10);
-      expect(BeltRank.blue.furyGainBonus, 0.10);
-      expect(BeltRank.blue.critChance, 0.0);
-      expect(BeltRank.blue.hasGoldenDashAura, isFalse);
+        expect(BeltRank.blue.minTotalRanks, 5);
+        expect(BeltRank.blue.displayName, 'Faixa Azul');
+        expect(BeltRank.blue.beltColor, GameConstants.royalBlue);
+        expect(BeltRank.blue.moveSpeedBonus, 0.05);
+        expect(BeltRank.blue.insigniaBonus, 0.10);
+        expect(BeltRank.blue.furyGainBonus, 0.10);
+        expect(BeltRank.blue.critChance, 0.0);
+        expect(BeltRank.blue.hasGoldenDashAura, isFalse);
 
-      expect(BeltRank.red.minTotalRanks, 8);
-      expect(BeltRank.red.displayName, 'Faixa Vermelha');
-      expect(BeltRank.red.beltColor, GameConstants.taegeukCrimson);
-      expect(BeltRank.red.moveSpeedBonus, 0.05);
-      expect(BeltRank.red.insigniaBonus, 0.10);
-      expect(BeltRank.red.furyGainBonus, 0.10);
-      expect(BeltRank.red.critChance, 0.10);
-      expect(BeltRank.red.hasGoldenDashAura, isFalse);
+        expect(BeltRank.red.minTotalRanks, 8);
+        expect(BeltRank.red.displayName, 'Faixa Vermelha');
+        expect(BeltRank.red.beltColor, GameConstants.taegeukCrimson);
+        expect(BeltRank.red.moveSpeedBonus, 0.05);
+        expect(BeltRank.red.insigniaBonus, 0.10);
+        expect(BeltRank.red.furyGainBonus, 0.10);
+        expect(BeltRank.red.critChance, 0.10);
+        expect(BeltRank.red.hasGoldenDashAura, isFalse);
 
-      expect(BeltRank.black.minTotalRanks, 11);
-      expect(BeltRank.black.displayName, 'Faixa Preta');
-      expect(BeltRank.black.beltColor, GameConstants.inkBlack);
-      expect(BeltRank.black.moveSpeedBonus, 0.05);
-      expect(BeltRank.black.insigniaBonus, 0.10);
-      expect(BeltRank.black.furyGainBonus, 0.10);
-      expect(BeltRank.black.critChance, 0.20);
-      expect(BeltRank.black.hasGoldenDashAura, isTrue);
-    });
+        expect(BeltRank.black.minTotalRanks, 11);
+        expect(BeltRank.black.displayName, 'Faixa Preta');
+        expect(BeltRank.black.beltColor, GameConstants.inkBlack);
+        expect(BeltRank.black.moveSpeedBonus, 0.05);
+        expect(BeltRank.black.insigniaBonus, 0.10);
+        expect(BeltRank.black.furyGainBonus, 0.10);
+        expect(BeltRank.black.critChance, 0.20);
+        expect(BeltRank.black.hasGoldenDashAura, isTrue);
+      },
+    );
   });
 
   group('Altar tracks and MetaProgress caps', () {
@@ -95,49 +98,55 @@ void main() {
       expect(AltarUpgradeId.espiritoIndomavel.maxLevel, 2);
     });
 
-    test('enforces derived resource caps even if raw upgrade map is oversized', () {
-      final initial = MetaProgress.initial();
-      expect(initial.totalUpgradeRanks, 0);
-      expect(initial.beltRank, BeltRank.white);
-      expect(initial.baseDashCharges, 1);
-      expect(initial.bonusMaxHp, 0);
-      expect(initial.damageMultiplier, 1.0);
-      expect(initial.maxKiCharges, 2);
-      expect(initial.kiCooldownMultiplier, 1.0);
-      expect(initial.revivesPerRun, 0);
+    test(
+      'enforces derived resource caps even if raw upgrade map is oversized',
+      () {
+        final initial = MetaProgress.initial();
+        expect(initial.totalUpgradeRanks, 0);
+        expect(initial.beltRank, BeltRank.white);
+        expect(initial.baseDashCharges, 1);
+        expect(initial.bonusMaxHp, 0);
+        expect(initial.damageMultiplier, 1.0);
+        expect(initial.maxKiCharges, 2);
+        expect(initial.kiCooldownMultiplier, 1.0);
+        expect(initial.revivesPerRun, 0);
 
-      final maxed = MetaProgress(
-        upgrades: {
-          AltarUpgradeId.passoDuplo: 9,
-          AltarUpgradeId.vitalidade: 9,
-          AltarUpgradeId.potenciaDoChute: 9,
-          AltarUpgradeId.fluxoDeKi: 9,
-          AltarUpgradeId.espiritoIndomavel: 9,
-        },
-      );
-      expect(maxed.totalUpgradeRanks, 11);
-      expect(maxed.beltRank, BeltRank.black);
-      expect(maxed.baseDashCharges, lessThanOrEqualTo(2));
-      expect(maxed.bonusMaxHp, 45);
-      expect(maxed.damageMultiplier, closeTo(1.3, 1e-9));
-      expect(maxed.maxKiCharges, lessThanOrEqualTo(3));
-      expect(maxed.kiCooldownMultiplier, 0.8);
-      expect(maxed.revivesPerRun, lessThanOrEqualTo(2));
-    });
+        final maxed = MetaProgress(
+          upgrades: {
+            AltarUpgradeId.passoDuplo: 9,
+            AltarUpgradeId.vitalidade: 9,
+            AltarUpgradeId.potenciaDoChute: 9,
+            AltarUpgradeId.fluxoDeKi: 9,
+            AltarUpgradeId.espiritoIndomavel: 9,
+          },
+        );
+        expect(maxed.totalUpgradeRanks, 11);
+        expect(maxed.beltRank, BeltRank.black);
+        expect(maxed.baseDashCharges, lessThanOrEqualTo(2));
+        expect(maxed.bonusMaxHp, 45);
+        expect(maxed.damageMultiplier, closeTo(1.3, 1e-9));
+        expect(maxed.maxKiCharges, lessThanOrEqualTo(3));
+        expect(maxed.kiCooldownMultiplier, 0.8);
+        expect(maxed.revivesPerRun, lessThanOrEqualTo(2));
+      },
+    );
 
-    test('fluxoDeKi level 1 grants +1 Ki charge and level 2 adds -20% Ki CD', () {
-      final level1 = MetaProgress(
-        upgrades: const {AltarUpgradeId.fluxoDeKi: 1},
-      );
-      expect(level1.maxKiCharges, 3);
-      expect(level1.kiCooldownMultiplier, 1.0);
+    test(
+      'fluxoDeKi level 1 grants +1 Ki charge and level 2 adds -20% Ki CD',
+      () {
+        final level1 = MetaProgress(
+          upgrades: const {AltarUpgradeId.fluxoDeKi: 1},
+        );
+        expect(level1.maxKiCharges, 3);
+        expect(level1.kiCooldownMultiplier, 1.0);
 
-      final level2 = MetaProgress(
-        upgrades: const {AltarUpgradeId.fluxoDeKi: 2},
-      );
-      expect(level2.maxKiCharges, 3);
-      expect(level2.kiCooldownMultiplier, 0.8);
-    });
+        final level2 = MetaProgress(
+          upgrades: const {AltarUpgradeId.fluxoDeKi: 2},
+        );
+        expect(level2.maxKiCharges, 3);
+        expect(level2.kiCooldownMultiplier, 0.8);
+      },
+    );
 
     test('buyUpgrade deducts insignias, blocks unaffordable/maxed, and promotes belt', () {
       final broke = MetaProgress.initial();
@@ -189,20 +198,23 @@ void main() {
   });
 
   group('GameConstants spec palette and timings', () {
-    test('matches spec palette hex values and core camera/simulation constants', () {
-      expect(GameConstants.dobokWhite.toARGB32(), 0xFFF7F5EE);
-      expect(GameConstants.taegeukCrimson.toARGB32(), 0xFFCD2E3A);
-      expect(GameConstants.royalBlue.toARGB32(), 0xFF0047A0);
-      expect(GameConstants.inkBlack.toARGB32(), 0xFF141824);
-      expect(GameConstants.imperialGold.toARGB32(), 0xFFF2B705);
-      expect(GameConstants.dancheongJade.toARGB32(), 0xFF1E8A6E);
+    test(
+      'matches spec palette hex values and core camera/simulation constants',
+      () {
+        expect(GameConstants.dobokWhite.toARGB32(), 0xFFF7F5EE);
+        expect(GameConstants.taegeukCrimson.toARGB32(), 0xFFCD2E3A);
+        expect(GameConstants.royalBlue.toARGB32(), 0xFF0047A0);
+        expect(GameConstants.inkBlack.toARGB32(), 0xFF141824);
+        expect(GameConstants.imperialGold.toARGB32(), 0xFFF2B705);
+        expect(GameConstants.dancheongJade.toARGB32(), 0xFF1E8A6E);
 
-      expect(GameConstants.logicalHeight, 270.0);
-      expect(GameConstants.minArenaWidth, 680.0);
-      expect(GameConstants.minArenaHeight, 420.0);
-      expect(GameConstants.maxDt, 0.05);
-      expect(GameConstants.critMultiplier, 1.5);
-      expect(GameConstants.wallSlamBaseBonus, 15);
-    });
+        expect(GameConstants.logicalHeight, 270.0);
+        expect(GameConstants.minArenaWidth, 680.0);
+        expect(GameConstants.minArenaHeight, 420.0);
+        expect(GameConstants.maxDt, 0.05);
+        expect(GameConstants.critMultiplier, 1.5);
+        expect(GameConstants.wallSlamBaseBonus, 15);
+      },
+    );
   });
 }

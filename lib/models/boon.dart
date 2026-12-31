@@ -65,11 +65,7 @@ enum BoonRarity {
     multiplier: 1.0,
     color: GameConstants.dobokWhite,
   ),
-  rare(
-    displayName: 'Raro',
-    multiplier: 1.25,
-    color: GameConstants.royalBlue,
-  ),
+  rare(displayName: 'Raro', multiplier: 1.25, color: GameConstants.royalBlue),
   epic(
     displayName: 'Épico',
     multiplier: 1.5,
@@ -87,10 +83,10 @@ enum BoonRarity {
   final Color color;
 
   BoonRarity get bumped => switch (this) {
-        BoonRarity.common => BoonRarity.rare,
-        BoonRarity.rare => BoonRarity.epic,
-        BoonRarity.epic => BoonRarity.epic,
-      };
+    BoonRarity.common => BoonRarity.rare,
+    BoonRarity.rare => BoonRarity.epic,
+    BoonRarity.epic => BoonRarity.epic,
+  };
 }
 
 /// Identifiers for all 16 Boons across the 4 Trigrams.
@@ -136,11 +132,7 @@ class BoonDefinition {
 }
 
 class EquippedBoon {
-  const EquippedBoon({
-    required this.id,
-    required this.rarity,
-    this.level = 1,
-  });
+  const EquippedBoon({required this.id, required this.rarity, this.level = 1});
 
   final BoonId id;
   final BoonRarity rarity;
@@ -151,10 +143,7 @@ class EquippedBoon {
   /// Rarity multiplier compounded with +15% scaling per Pergaminho level above 1.
   double get powerScale => rarity.multiplier * (1.0 + 0.15 * (level - 1));
 
-  EquippedBoon copyWith({
-    BoonRarity? rarity,
-    int? level,
-  }) {
+  EquippedBoon copyWith({BoonRarity? rarity, int? level}) {
     return EquippedBoon(
       id: id,
       rarity: rarity ?? this.rarity,
@@ -163,10 +152,10 @@ class EquippedBoon {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id.name,
-        'rarity': rarity.name,
-        'level': level,
-      };
+    'id': id.name,
+    'rarity': rarity.name,
+    'level': level,
+  };
 
   factory EquippedBoon.fromJson(Map<String, dynamic> json) {
     final rawId = json['id'];
@@ -179,18 +168,14 @@ class EquippedBoon {
     final rarity = rawRarity is String
         ? BoonRarity.values.byName(rawRarity)
         : BoonRarity.common;
-    final level =
-        rawLevel is num ? rawLevel.toInt().clamp(1, BoonPoolService.maxLevel) : 1;
+    final level = rawLevel is num
+        ? rawLevel.toInt().clamp(1, BoonPoolService.maxLevel)
+        : 1;
     return EquippedBoon(id: id, rarity: rarity, level: level);
   }
 }
 
-enum BoonOfferKind {
-  newBoon,
-  replaceSlot,
-  upgradeOwned,
-  goldFallback,
-}
+enum BoonOfferKind { newBoon, replaceSlot, upgradeOwned, goldFallback }
 
 class BoonOffer {
   const BoonOffer._({
@@ -207,11 +192,11 @@ class BoonOffer {
     required BoonRarity rarity,
     int level = 1,
   }) : this._(
-          kind: BoonOfferKind.newBoon,
-          boonId: boonId,
-          rarity: rarity,
-          level: level,
-        );
+         kind: BoonOfferKind.newBoon,
+         boonId: boonId,
+         rarity: rarity,
+         level: level,
+       );
 
   const BoonOffer.replaceSlot({
     required BoonId boonId,
@@ -219,30 +204,26 @@ class BoonOffer {
     required BoonRarity rarity,
     required int level,
   }) : this._(
-          kind: BoonOfferKind.replaceSlot,
-          boonId: boonId,
-          replacedBoonId: replacedBoonId,
-          rarity: rarity,
-          level: level,
-        );
+         kind: BoonOfferKind.replaceSlot,
+         boonId: boonId,
+         replacedBoonId: replacedBoonId,
+         rarity: rarity,
+         level: level,
+       );
 
   const BoonOffer.upgradeOwned({
     required BoonId boonId,
     required BoonRarity rarity,
     required int level,
   }) : this._(
-          kind: BoonOfferKind.upgradeOwned,
-          boonId: boonId,
-          rarity: rarity,
-          level: level,
-        );
+         kind: BoonOfferKind.upgradeOwned,
+         boonId: boonId,
+         rarity: rarity,
+         level: level,
+       );
 
-  const BoonOffer.goldFallback({
-    int bonusWon = GameConstants.goldFallbackWon,
-  }) : this._(
-          kind: BoonOfferKind.goldFallback,
-          bonusWon: bonusWon,
-        );
+  const BoonOffer.goldFallback({int bonusWon = GameConstants.goldFallbackWon})
+    : this._(kind: BoonOfferKind.goldFallback, bonusWon: bonusWon);
 
   final BoonOfferKind kind;
   final BoonId? boonId;
@@ -366,7 +347,8 @@ abstract final class BoonCatalog {
       trigram: Trigram.gon,
       slot: BoonSlot.dash,
       name: 'Muralha de Jade',
-      description: 'Dash concede escudo de 15 HP (máx. 20, recarregado por sala).',
+      description:
+          'Dash concede escudo de 15 HP (máx. 20, recarregado por sala).',
     ),
     BoonDefinition(
       id: BoonId.terremotoNaeryo,
@@ -380,8 +362,7 @@ abstract final class BoonCatalog {
       trigram: Trigram.gon,
       slot: BoonSlot.passive,
       name: 'Postura Inabalável',
-      description:
-          '+30% de dano em alvos marcados/atordoados/frios e -15% dano sofrido.',
+      description: '+30% de dano em alvos marcados/atordoados/frios e -15% dano sofrido.',
     ),
   ];
 
@@ -446,12 +427,7 @@ abstract final class BoonPoolService {
           ),
         );
       } else {
-        offers.add(
-          BoonOffer.newBoon(
-            boonId: def.id,
-            rarity: rollRarity(rng),
-          ),
-        );
+        offers.add(BoonOffer.newBoon(boonId: def.id, rarity: rollRarity(rng)));
       }
     }
 

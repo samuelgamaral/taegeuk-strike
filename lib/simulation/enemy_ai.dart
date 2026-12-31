@@ -120,8 +120,8 @@ class EnemyTelegraph {
     required this.progress,
     this.arcRadians = 0.0,
     this.color = GameConstants.taegeukCrimson,
-  })  : origin = origin.clone(),
-        target = target.clone();
+  }) : origin = origin.clone(),
+       target = target.clone();
 
   final TelegraphShape shape;
   final Vector2 origin;
@@ -141,8 +141,8 @@ class EnemyProjectileSpec {
     required this.radius,
     required this.damage,
     required this.color,
-  })  : origin = origin.clone(),
-        velocity = velocity.clone();
+  }) : origin = origin.clone(),
+       velocity = velocity.clone();
 
   final Vector2 origin;
   final Vector2 velocity;
@@ -162,10 +162,10 @@ class EnemyThreatHitbox {
     required this.range,
     required this.arcRadians,
     required this.damage,
-  })  : origin = origin.clone(),
-        direction = direction.length2 > 1e-8
-            ? direction.normalized()
-            : Vector2(1.0, 0.0);
+  }) : origin = origin.clone(),
+       direction = direction.length2 > 1e-8
+           ? direction.normalized()
+           : Vector2(1.0, 0.0);
 
   final String sourceEnemyId;
   final TelegraphShape shape;
@@ -236,11 +236,12 @@ class EnemyInstance extends CombatTarget {
     Vector2? attackOrigin,
     Vector2? attackTarget,
     Vector2? attackDirection,
-  })  : attackOrigin = attackOrigin?.clone() ?? position.clone(),
-        attackTarget = attackTarget?.clone() ?? position.clone(),
-        attackDirection = attackDirection != null && attackDirection.length2 > 1e-8
-            ? attackDirection.normalized()
-            : Vector2(-1.0, 0.0);
+  }) : attackOrigin = attackOrigin?.clone() ?? position.clone(),
+       attackTarget = attackTarget?.clone() ?? position.clone(),
+       attackDirection =
+           attackDirection != null && attackDirection.length2 > 1e-8
+           ? attackDirection.normalized()
+           : Vector2(-1.0, 0.0);
 
   /// Creates an [EnemyInstance] populated with balanced archetype stats.
   factory EnemyInstance.create({
@@ -252,7 +253,8 @@ class EnemyInstance extends CombatTarget {
     bool isSummon = false,
     double initialCooldown = 0.25,
   }) {
-    final scaledHp = maxHpOverride ?? max(1, (type.baseMaxHp * hpScale).round());
+    final scaledHp =
+        maxHpOverride ?? max(1, (type.baseMaxHp * hpScale).round());
     return EnemyInstance(
       id: id,
       type: type,
@@ -412,8 +414,9 @@ class EnemyAIController {
 
     final toPlayer = playerPos - enemy.position;
     final distToPlayer = toPlayer.length;
-    final dirToPlayer =
-        distToPlayer > 1e-6 ? toPlayer / distToPlayer : enemy.facing.clone();
+    final dirToPlayer = distToPlayer > 1e-6
+        ? toPlayer / distToPlayer
+        : enemy.facing.clone();
 
     EnemyThreatHitbox? meleeHitbox;
     final projectiles = <EnemyProjectileSpec>[];
@@ -423,9 +426,23 @@ class EnemyAIController {
         break;
       case EnemyAIState.idle:
         enemy.aiState = EnemyAIState.chase;
-        _updateChase(enemy, effectiveDt, playerPos, dirToPlayer, distToPlayer, arena);
+        _updateChase(
+          enemy,
+          effectiveDt,
+          playerPos,
+          dirToPlayer,
+          distToPlayer,
+          arena,
+        );
       case EnemyAIState.chase:
-        _updateChase(enemy, effectiveDt, playerPos, dirToPlayer, distToPlayer, arena);
+        _updateChase(
+          enemy,
+          effectiveDt,
+          playerPos,
+          dirToPlayer,
+          distToPlayer,
+          arena,
+        );
       case EnemyAIState.telegraph:
         _updateTelegraph(
           enemy,
@@ -466,6 +483,9 @@ class EnemyAIController {
   /// Applies gentle pairwise repulsion between nearby living non-dummy enemies
   /// so packs never stack onto a single pixel, resolving every displacement
   /// through [ArenaGeometry.resolveCircleMove].
+  static bool _isCommitted(EnemyInstance e) =>
+      e.aiState == EnemyAIState.telegraph || e.aiState == EnemyAIState.attack;
+
   static void applySeparation(
     List<EnemyInstance> enemies,
     ArenaBounds arena,
@@ -482,10 +502,10 @@ class EnemyAIController {
 
     for (var i = 0; i < enemies.length; i++) {
       final a = enemies[i];
-      if (a.isDead || a.isDummy) continue;
+      if (a.isDead || a.isDummy || _isCommitted(a)) continue;
       for (var j = i + 1; j < enemies.length; j++) {
         final b = enemies[j];
-        if (b.isDead || b.isDummy) continue;
+        if (b.isDead || b.isDummy || _isCommitted(b)) continue;
 
         final minDist = a.radius + b.radius + _separationPadding;
         final diff = a.position - b.position;
@@ -576,7 +596,9 @@ class EnemyAIController {
         }
       }
       for (var i = 0; i < existingPositions.length; i++) {
-        final otherRadius = i < existingRadii.length ? existingRadii[i] : radius;
+        final otherRadius = i < existingRadii.length
+            ? existingRadii[i]
+            : radius;
         final minGap = radius + otherRadius + 12.0;
         if (candidate.distanceToSquared(existingPositions[i]) <
             minGap * minGap) {
@@ -626,8 +648,9 @@ class EnemyAIController {
   ) {
     dummy.velocity = Vector2.zero();
     final toPlayer = playerPos - dummy.position;
-    final dirToPlayer =
-        toPlayer.length2 > 1e-6 ? toPlayer.normalized() : Vector2(-1.0, 0.0);
+    final dirToPlayer = toPlayer.length2 > 1e-6
+        ? toPlayer.normalized()
+        : Vector2(-1.0, 0.0);
 
     switch (dummy.aiState) {
       case EnemyAIState.idle:
@@ -743,11 +766,19 @@ class EnemyAIController {
         } else {
           // Gentle lateral strafing inside ideal bow range.
           final strafeSign = enemy.id.hashCode.isEven ? 1.0 : -1.0;
-          moveDir = Vector2(-dirToPlayer.y * strafeSign, dirToPlayer.x * strafeSign);
+          moveDir = Vector2(
+            -dirToPlayer.y * strafeSign,
+            dirToPlayer.x * strafeSign,
+          );
         }
       case EnemyType.assassinoBambu:
-        final lateralSign = (enemy.patternIndex + enemy.id.hashCode).isEven ? 1.0 : -1.0;
-        final tangent = Vector2(-dirToPlayer.y * lateralSign, dirToPlayer.x * lateralSign);
+        final lateralSign = (enemy.patternIndex + enemy.id.hashCode).isEven
+            ? 1.0
+            : -1.0;
+        final tangent = Vector2(
+          -dirToPlayer.y * lateralSign,
+          dirToPlayer.x * lateralSign,
+        );
         if (distToPlayer > 115.0) {
           moveDir = (dirToPlayer * 0.72 + tangent * 0.68).normalized();
         } else if (distToPlayer < 55.0) {
@@ -764,7 +795,8 @@ class EnemyAIController {
         moveDir = distToPlayer > 16.0 ? dirToPlayer : Vector2.zero();
     }
 
-    final speed = enemy.type.moveSpeed *
+    final speed =
+        enemy.type.moveSpeed *
         (enemy.type == EnemyType.graoMestreBaekho && enemy.bossPhase == 2
             ? 1.18
             : 1.0);
@@ -836,11 +868,11 @@ class EnemyAIController {
   ) {
     final safeDir = enemy.type == EnemyType.mongeEscudo
         ? (enemy.facing.length2 > 1e-8
-            ? enemy.facing.normalized()
-            : Vector2(-1.0, 0.0))
+              ? enemy.facing.normalized()
+              : Vector2(-1.0, 0.0))
         : (dirToPlayer.length2 > 1e-6
-            ? dirToPlayer.normalized()
-            : Vector2(-1.0, 0.0));
+              ? dirToPlayer.normalized()
+              : Vector2(-1.0, 0.0));
     enemy.aiState = EnemyAIState.telegraph;
     enemy.activePattern = pattern;
     enemy.stateTimer = 0.0;
@@ -911,96 +943,96 @@ class EnemyAIController {
     final clamped = progress.clamp(0.0, 1.0);
     return switch (enemy.activePattern) {
       EnemyAttackPattern.lunge => EnemyTelegraph(
-          shape: TelegraphShape.flash,
-          origin: enemy.position,
-          target: enemy.attackTarget,
-          radius: 26.0,
-          progress: clamped,
-          color: GameConstants.taegeukCrimson,
-        ),
+        shape: TelegraphShape.flash,
+        origin: enemy.position,
+        target: enemy.attackTarget,
+        radius: 26.0,
+        progress: clamped,
+        color: GameConstants.taegeukCrimson,
+      ),
       EnemyAttackPattern.spiritArrow => EnemyTelegraph(
-          shape: TelegraphShape.laserLine,
-          origin: enemy.position,
-          target: enemy.attackTarget,
-          radius: 4.0,
-          progress: clamped,
-          color: GameConstants.taegeukCrimson,
-        ),
+        shape: TelegraphShape.laserLine,
+        origin: enemy.position,
+        target: enemy.attackTarget,
+        radius: 4.0,
+        progress: clamped,
+        color: GameConstants.taegeukCrimson,
+      ),
       EnemyAttackPattern.shieldBash => EnemyTelegraph(
-          shape: TelegraphShape.coneSweep,
-          origin: enemy.position,
-          target: enemy.attackTarget,
-          radius: 36.0,
-          progress: clamped,
-          arcRadians: pi * 0.85,
-          color: GameConstants.taegeukCrimson,
-        ),
+        shape: TelegraphShape.coneSweep,
+        origin: enemy.position,
+        target: enemy.attackTarget,
+        radius: 36.0,
+        progress: clamped,
+        arcRadians: pi * 0.85,
+        color: GameConstants.taegeukCrimson,
+      ),
       EnemyAttackPattern.blinkDash => EnemyTelegraph(
-          shape: TelegraphShape.flash,
-          origin: enemy.position,
-          target: enemy.attackTarget,
-          radius: 22.0,
-          progress: clamped,
-          color: GameConstants.imperialGold,
-        ),
+        shape: TelegraphShape.flash,
+        origin: enemy.position,
+        target: enemy.attackTarget,
+        radius: 22.0,
+        progress: clamped,
+        color: GameConstants.imperialGold,
+      ),
       EnemyAttackPattern.spearThrust => EnemyTelegraph(
-          shape: TelegraphShape.laserLine,
-          origin: enemy.position,
-          target: enemy.attackTarget,
-          radius: 12.0,
-          progress: clamped,
-          color: GameConstants.taegeukCrimson,
-        ),
+        shape: TelegraphShape.laserLine,
+        origin: enemy.position,
+        target: enemy.attackTarget,
+        radius: 12.0,
+        progress: clamped,
+        color: GameConstants.taegeukCrimson,
+      ),
       EnemyAttackPattern.coneSweep => EnemyTelegraph(
-          shape: TelegraphShape.coneSweep,
-          origin: enemy.position,
-          target: enemy.attackTarget,
-          radius: 68.0,
-          progress: clamped,
-          arcRadians: pi,
-          color: GameConstants.taegeukCrimson,
-        ),
+        shape: TelegraphShape.coneSweep,
+        origin: enemy.position,
+        target: enemy.attackTarget,
+        radius: 68.0,
+        progress: clamped,
+        arcRadians: pi,
+        color: GameConstants.taegeukCrimson,
+      ),
       EnemyAttackPattern.martialDash => EnemyTelegraph(
-          shape: TelegraphShape.laserLine,
-          origin: enemy.position,
-          target: enemy.attackTarget,
-          radius: 14.0,
-          progress: clamped,
-          color: GameConstants.royalBlue,
-        ),
+        shape: TelegraphShape.laserLine,
+        origin: enemy.position,
+        target: enemy.attackTarget,
+        radius: 14.0,
+        progress: clamped,
+        color: GameConstants.royalBlue,
+      ),
       EnemyAttackPattern.crescentKick => EnemyTelegraph(
-          shape: TelegraphShape.flash,
-          origin: enemy.position,
-          target: enemy.attackTarget,
-          radius: 32.0,
-          progress: clamped,
-          color: GameConstants.royalBlue,
-        ),
+        shape: TelegraphShape.flash,
+        origin: enemy.position,
+        target: enemy.attackTarget,
+        radius: 32.0,
+        progress: clamped,
+        color: GameConstants.royalBlue,
+      ),
       EnemyAttackPattern.axeShockwave => EnemyTelegraph(
-          shape: TelegraphShape.circleAoe,
-          origin: enemy.attackTarget,
-          target: enemy.attackTarget,
-          radius: 64.0,
-          progress: clamped,
-          color: GameConstants.taegeukCrimson,
-        ),
+        shape: TelegraphShape.circleAoe,
+        origin: enemy.attackTarget,
+        target: enemy.attackTarget,
+        radius: 64.0,
+        progress: clamped,
+        color: GameConstants.taegeukCrimson,
+      ),
       EnemyAttackPattern.crossWave => EnemyTelegraph(
-          shape: TelegraphShape.crossWave,
-          origin: enemy.position,
-          target: enemy.attackTarget,
-          radius: 150.0,
-          progress: clamped,
-          color: GameConstants.imperialGold,
-        ),
+        shape: TelegraphShape.crossWave,
+        origin: enemy.position,
+        target: enemy.attackTarget,
+        radius: 150.0,
+        progress: clamped,
+        color: GameConstants.imperialGold,
+      ),
       EnemyAttackPattern.dummySwing => EnemyTelegraph(
-          shape: TelegraphShape.coneSweep,
-          origin: enemy.position,
-          target: enemy.attackTarget,
-          radius: 46.0,
-          progress: clamped,
-          arcRadians: pi * 0.85,
-          color: GameConstants.imperialGold,
-        ),
+        shape: TelegraphShape.coneSweep,
+        origin: enemy.position,
+        target: enemy.attackTarget,
+        radius: 46.0,
+        progress: clamped,
+        arcRadians: pi * 0.85,
+        color: GameConstants.imperialGold,
+      ),
     };
   }
 
@@ -1011,7 +1043,8 @@ class EnemyAIController {
     required void Function(
       EnemyThreatHitbox? hitbox,
       List<EnemyProjectileSpec> projectiles,
-    ) onAttackTick,
+    )
+    onAttackTick,
   }) {
     enemy.stateTimer += effectiveDt;
     enemy.velocity = Vector2.zero();
@@ -1025,17 +1058,17 @@ class EnemyAIController {
       enemy.stateTimer = 0.0;
       enemy.stateDuration = _attackDurationFor(enemy.activePattern);
       enemy.attackFired = false;
-      final res = _executeAttackTick(enemy, min(effectiveDt, enemy.stateDuration), arena);
+      final res = _executeAttackTick(
+        enemy,
+        min(effectiveDt, enemy.stateDuration),
+        arena,
+      );
       onAttackTick(res.hitbox, res.projectiles);
     }
   }
 
   ({EnemyThreatHitbox? hitbox, List<EnemyProjectileSpec> projectiles})
-      _updateAttack(
-    EnemyInstance enemy,
-    double effectiveDt,
-    ArenaBounds arena,
-  ) {
+  _updateAttack(EnemyInstance enemy, double effectiveDt, ArenaBounds arena) {
     enemy.stateTimer += effectiveDt;
     final res = _executeAttackTick(enemy, effectiveDt, arena);
 
@@ -1051,7 +1084,7 @@ class EnemyAIController {
   }
 
   ({EnemyThreatHitbox? hitbox, List<EnemyProjectileSpec> projectiles})
-      _executeAttackTick(
+  _executeAttackTick(
     EnemyInstance enemy,
     double effectiveDt,
     ArenaBounds arena,
@@ -1196,12 +1229,7 @@ class EnemyAIController {
         enemy.velocity = Vector2.zero();
         if (!enemy.attackFired) {
           enemy.attackFired = true;
-          const trigrams = [
-            Trigram.geon,
-            Trigram.ri,
-            Trigram.gam,
-            Trigram.gon,
-          ];
+          const trigrams = [Trigram.geon, Trigram.ri, Trigram.gam, Trigram.gon];
           for (var i = 0; i < 4; i++) {
             final armDir = _rotateVector(Vector2(1.0, 0.0), i * (pi * 0.5));
             projectiles.add(
@@ -1307,11 +1335,7 @@ class EnemyAIController {
     return clones;
   }
 
-  void _moveInsideArena(
-    EnemyInstance enemy,
-    Vector2 delta,
-    ArenaBounds arena,
-  ) {
+  void _moveInsideArena(EnemyInstance enemy, Vector2 delta, ArenaBounds arena) {
     final resolved = ArenaGeometry.resolveCircleMove(
       from: enemy.position,
       delta: delta,
@@ -1353,15 +1377,15 @@ class EnemyAIController {
   }
 
   static double _cooldownFor(EnemyInstance enemy) => switch (enemy.type) {
-        EnemyType.recrutaSombrio => 0.35,
-        EnemyType.arqueiroEspiritual => 0.55,
-        EnemyType.mongeEscudo => 0.45,
-        EnemyType.assassinoBambu => 0.40,
-        EnemyType.guardaRealLanca => 0.35,
-        EnemyType.graoMestreBaekho => enemy.bossPhase == 2 ? 0.15 : 0.30,
-        EnemyType.baekhoClone => 0.35,
-        EnemyType.bonecoTreino => _bonecoIdleDuration,
-      };
+    EnemyType.recrutaSombrio => 0.35,
+    EnemyType.arqueiroEspiritual => 0.55,
+    EnemyType.mongeEscudo => 0.45,
+    EnemyType.assassinoBambu => 0.40,
+    EnemyType.guardaRealLanca => 0.35,
+    EnemyType.graoMestreBaekho => enemy.bossPhase == 2 ? 0.15 : 0.30,
+    EnemyType.baekhoClone => 0.35,
+    EnemyType.bonecoTreino => _bonecoIdleDuration,
+  };
 
   static Vector2 _rotateVector(Vector2 v, double radians) {
     final c = cos(radians);
@@ -1374,8 +1398,9 @@ class EnemyAIController {
     Vector2 target,
     double maxRadians,
   ) {
-    final cur =
-        current.length2 > 1e-8 ? current.normalized() : Vector2(-1.0, 0.0);
+    final cur = current.length2 > 1e-8
+        ? current.normalized()
+        : Vector2(-1.0, 0.0);
     final tgt = target.length2 > 1e-8 ? target.normalized() : cur;
     final curAngle = atan2(cur.y, cur.x);
     final tgtAngle = atan2(tgt.y, tgt.x);

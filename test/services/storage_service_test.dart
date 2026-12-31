@@ -156,58 +156,60 @@ void main() {
       expect(storage.loadActiveRun(), isNull);
     });
 
-    test('falls back safely when JSON container fields have wrong types', () async {
-      final validRun = RunState(
-        roomIndex: 3,
-        biome: Biome.hanokCourtyard,
-        roomType: RoomType.miniBoss,
-        hp: 70,
-        maxHp: 100,
-        revivesLeft: 1,
-        seed: 42,
-      ).toJson();
+    test(
+      'falls back safely when JSON container fields have wrong types',
+      () async {
+        final validRun = RunState(
+          roomIndex: 3,
+          biome: Biome.hanokCourtyard,
+          roomType: RoomType.miniBoss,
+          hp: 70,
+          maxHp: 100,
+          revivesLeft: 1,
+          seed: 42,
+        ).toJson();
 
-      for (final corruptEntry in <String, Object>{
-        'boons': 'corrupt',
-        'nextDoors': 123,
-        'shopItems': <String, Object>{},
-      }.entries) {
-        final badRun = Map<String, dynamic>.from(validRun)
-          ..[corruptEntry.key] = corruptEntry.value;
+        for (final corruptEntry in <String, Object>{
+          'boons': 'corrupt',
+          'nextDoors': 123,
+          'shopItems': <String, Object>{},
+        }.entries) {
+          final badRun = Map<String, dynamic>.from(validRun)
+            ..[corruptEntry.key] = corruptEntry.value;
+          SharedPreferences.setMockInitialValues({
+            StorageService.activeRunKey: jsonEncode(badRun),
+          });
+          final prefs = await SharedPreferences.getInstance();
+          final storage = StorageService(prefs);
+
+          expect(
+            () => RunState.fromJson(badRun),
+            throwsFormatException,
+            reason: 'RunState.fromJson should reject ${corruptEntry.key}',
+          );
+          expect(
+            storage.loadActiveRun(),
+            isNull,
+            reason: 'loadActiveRun should return null for ${corruptEntry.key}',
+          );
+        }
+
+        final badMeta =
+            MetaProgress.initial().copyWith(insignias: 99, bestRoom: 8).toJson()
+              ..['upgrades'] = 'corrupt';
         SharedPreferences.setMockInitialValues({
-          StorageService.activeRunKey: jsonEncode(badRun),
+          StorageService.metaKey: jsonEncode(badMeta),
         });
         final prefs = await SharedPreferences.getInstance();
         final storage = StorageService(prefs);
 
-        expect(
-          () => RunState.fromJson(badRun),
-          throwsFormatException,
-          reason: 'RunState.fromJson should reject ${corruptEntry.key}',
-        );
-        expect(
-          storage.loadActiveRun(),
-          isNull,
-          reason: 'loadActiveRun should return null for ${corruptEntry.key}',
-        );
-      }
-
-      final badMeta = MetaProgress.initial()
-          .copyWith(insignias: 99, bestRoom: 8)
-          .toJson()
-        ..['upgrades'] = 'corrupt';
-      SharedPreferences.setMockInitialValues({
-        StorageService.metaKey: jsonEncode(badMeta),
-      });
-      final prefs = await SharedPreferences.getInstance();
-      final storage = StorageService(prefs);
-
-      expect(() => MetaProgress.fromJson(badMeta), throwsFormatException);
-      final recoveredMeta = storage.loadMeta();
-      expect(recoveredMeta.totalUpgradeRanks, 0);
-      expect(recoveredMeta.insignias, 0);
-      expect(recoveredMeta.bestRoom, 0);
-      expect(recoveredMeta.beltRank, BeltRank.white);
-    });
+        expect(() => MetaProgress.fromJson(badMeta), throwsFormatException);
+        final recoveredMeta = storage.loadMeta();
+        expect(recoveredMeta.totalUpgradeRanks, 0);
+        expect(recoveredMeta.insignias, 0);
+        expect(recoveredMeta.bestRoom, 0);
+        expect(recoveredMeta.beltRank, BeltRank.white);
+      },
+    );
   });
 }

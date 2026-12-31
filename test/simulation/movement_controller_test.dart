@@ -41,11 +41,7 @@ void main() {
       final base = MovementController(initialPosition: Vector2(360, 230));
 
       // Inside deadzone -> zero velocity & zero movement.
-      base.update(
-        0.02,
-        MovementInput(stick: Vector2(0.10, 0.05)),
-        arena,
-      );
+      base.update(0.02, MovementInput(stick: Vector2(0.10, 0.05)), arena);
       expect(base.velocity.length, closeTo(0.0, 1e-6));
       expect(base.position.x, closeTo(360.0, 1e-6));
       expect(base.position.y, closeTo(230.0, 1e-6));
@@ -81,57 +77,83 @@ void main() {
       for (var i = 0; i < 4; i++) {
         boosted.update(0.02, MovementInput(stick: Vector2(1.0, 0.0)), arena);
       }
-      expect(boosted.velocity.x, greaterThan(GameConstants.playerMoveSpeed * 1.19));
-      expect(boosted.velocity.x, closeTo(GameConstants.playerMoveSpeed * 1.05 * 1.15, 0.5));
-    });
-
-    test('emits turn dust when sharply reversing movement direction (>120 deg)', () {
-      final arena = _openArena();
-      final controller = MovementController(initialPosition: Vector2(360, 230));
-
-      for (var i = 0; i < 5; i++) {
-        controller.update(0.015, MovementInput(stick: Vector2(1, 0)), arena);
-      }
-
-      final reversed = controller.update(
-        0.016,
-        MovementInput(stick: Vector2(-1, 0.1)),
-        arena,
-      );
-      expect(reversed.emittedTurnDust, isTrue);
-    });
-
-    test('clamps rawDt = 0.25 to maxDt = 0.05 and never tunnels past walls', () {
-      final arena = ArenaBounds(
-        outerWidth: 720,
-        outerHeight: 460,
-        playableRect: const Rect.fromLTWH(40, 40, 640, 380),
-        obstacles: const [Rect.fromLTWH(380, 120, 14, 220)],
-      );
-      final controller = MovementController(initialPosition: Vector2(365, 230));
-
-      final step = controller.update(
-        0.25,
-        MovementInput(stick: Vector2(1, 0), dashPressed: true),
-        arena,
-      );
-
-      expect(step.startedDash, isTrue);
-      // Must stop at left side of obstacle (380 - radius 10 = 370), never tunnel.
-      expect(controller.position.x, closeTo(370.0, 1e-3));
-
-      // Also verify open movement with rawDt=0.25 moves at most speed * 0.05.
-      final openController = MovementController(initialPosition: Vector2(360, 230));
-      for (var i = 0; i < 5; i++) {
-        openController.update(0.02, MovementInput(stick: Vector2(1, 0)), _openArena());
-      }
-      final before = openController.position.x;
-      openController.update(0.25, MovementInput(stick: Vector2(1, 0)), _openArena());
       expect(
-        openController.position.x - before,
-        closeTo(GameConstants.playerMoveSpeed * GameConstants.maxDt, 1e-3),
+        boosted.velocity.x,
+        greaterThan(GameConstants.playerMoveSpeed * 1.19),
+      );
+      expect(
+        boosted.velocity.x,
+        closeTo(GameConstants.playerMoveSpeed * 1.05 * 1.15, 0.5),
       );
     });
+
+    test(
+      'emits turn dust when sharply reversing movement direction (>120 deg)',
+      () {
+        final arena = _openArena();
+        final controller = MovementController(
+          initialPosition: Vector2(360, 230),
+        );
+
+        for (var i = 0; i < 5; i++) {
+          controller.update(0.015, MovementInput(stick: Vector2(1, 0)), arena);
+        }
+
+        final reversed = controller.update(
+          0.016,
+          MovementInput(stick: Vector2(-1, 0.1)),
+          arena,
+        );
+        expect(reversed.emittedTurnDust, isTrue);
+      },
+    );
+
+    test(
+      'clamps rawDt = 0.25 to maxDt = 0.05 and never tunnels past walls',
+      () {
+        final arena = ArenaBounds(
+          outerWidth: 720,
+          outerHeight: 460,
+          playableRect: const Rect.fromLTWH(40, 40, 640, 380),
+          obstacles: const [Rect.fromLTWH(380, 120, 14, 220)],
+        );
+        final controller = MovementController(
+          initialPosition: Vector2(365, 230),
+        );
+
+        final step = controller.update(
+          0.25,
+          MovementInput(stick: Vector2(1, 0), dashPressed: true),
+          arena,
+        );
+
+        expect(step.startedDash, isTrue);
+        // Must stop at left side of obstacle (380 - radius 10 = 370), never tunnel.
+        expect(controller.position.x, closeTo(370.0, 1e-3));
+
+        // Also verify open movement with rawDt=0.25 moves at most speed * 0.05.
+        final openController = MovementController(
+          initialPosition: Vector2(360, 230),
+        );
+        for (var i = 0; i < 5; i++) {
+          openController.update(
+            0.02,
+            MovementInput(stick: Vector2(1, 0)),
+            _openArena(),
+          );
+        }
+        final before = openController.position.x;
+        openController.update(
+          0.25,
+          MovementInput(stick: Vector2(1, 0)),
+          _openArena(),
+        );
+        expect(
+          openController.position.x - before,
+          closeTo(GameConstants.playerMoveSpeed * GameConstants.maxDt, 1e-3),
+        );
+      },
+    );
   });
 
   group('MovementController - Dash, Dash-Cancel, Dash-Kick & Ghosts', () {
@@ -193,7 +215,10 @@ void main() {
       }
 
       // Total elapsed dash time == 0.15s.
-      expect(controller.position.x - 200.0, closeTo(GameConstants.dashDistance, 0.5));
+      expect(
+        controller.position.x - 200.0,
+        closeTo(GameConstants.dashDistance, 0.5),
+      );
       expect(controller.ghosts.length, GameConstants.dashGhostCount);
       expect(controller.ghosts.every((g) => g.golden), isTrue);
 
@@ -278,71 +303,78 @@ void main() {
       }
     });
 
-    test('dash-kick triggers in 2nd half of dash and within 0.12s post-dash', () {
-      final arena = _openArena();
+    test(
+      'dash-kick triggers in 2nd half of dash and within 0.12s post-dash',
+      () {
+        final arena = _openArena();
 
-      // Case A: during 2nd half of dash.
-      final during = MovementController(initialPosition: Vector2(200, 230));
-      during.update(
-        0.01,
-        MovementInput(stick: Vector2(1, 0), dashPressed: true),
-        arena,
-      );
-      during.update(0.05, MovementInput(stick: Vector2(1, 0)), arena);
-      during.update(0.03, MovementInput(stick: Vector2(1, 0)), arena); // 0.09s
-      expect(during.action, FighterAction.dash);
+        // Case A: during 2nd half of dash.
+        final during = MovementController(initialPosition: Vector2(200, 230));
+        during.update(
+          0.01,
+          MovementInput(stick: Vector2(1, 0), dashPressed: true),
+          arena,
+        );
+        during.update(0.05, MovementInput(stick: Vector2(1, 0)), arena);
+        during.update(
+          0.03,
+          MovementInput(stick: Vector2(1, 0)),
+          arena,
+        ); // 0.09s
+        expect(during.action, FighterAction.dash);
 
-      final dashKickA = during.update(
-        0.01,
-        MovementInput(stick: Vector2(1, 0), kickPressed: true),
-        arena,
-      );
-      expect(dashKickA.attackSwing, isNotNull);
-      expect(dashKickA.attackSwing!.action, FighterAction.dashKick);
-      expect(dashKickA.attackSwing!.isDashKick, isTrue);
-      expect(dashKickA.attackSwing!.damageScale, greaterThanOrEqualTo(1.25));
-      expect(during.action, FighterAction.dashKick);
+        final dashKickA = during.update(
+          0.01,
+          MovementInput(stick: Vector2(1, 0), kickPressed: true),
+          arena,
+        );
+        expect(dashKickA.attackSwing, isNotNull);
+        expect(dashKickA.attackSwing!.action, FighterAction.dashKick);
+        expect(dashKickA.attackSwing!.isDashKick, isTrue);
+        expect(dashKickA.attackSwing!.damageScale, greaterThanOrEqualTo(1.25));
+        expect(during.action, FighterAction.dashKick);
 
-      // Case B: within 0.12s post-dash.
-      final after = MovementController(initialPosition: Vector2(200, 230));
-      after.update(
-        0.01,
-        MovementInput(stick: Vector2(1, 0), dashPressed: true),
-        arena,
-      );
-      for (var i = 0; i < 4; i++) {
-        after.update(0.04, MovementInput.idle(), arena); // finishes at 0.15s
-      }
-      expect(after.action, isNot(FighterAction.dash));
-      after.update(0.05, MovementInput.idle(), arena); // ~0.07s post-dash
-      final dashKickB = after.update(
-        0.01,
-        MovementInput(kickPressed: true),
-        arena,
-      );
-      expect(dashKickB.attackSwing, isNotNull);
-      expect(dashKickB.attackSwing!.action, FighterAction.dashKick);
-      expect(dashKickB.attackSwing!.isDashKick, isTrue);
-      expect(dashKickB.attackSwing!.damageScale, greaterThanOrEqualTo(1.25));
+        // Case B: within 0.12s post-dash.
+        final after = MovementController(initialPosition: Vector2(200, 230));
+        after.update(
+          0.01,
+          MovementInput(stick: Vector2(1, 0), dashPressed: true),
+          arena,
+        );
+        for (var i = 0; i < 4; i++) {
+          after.update(0.04, MovementInput.idle(), arena); // finishes at 0.15s
+        }
+        expect(after.action, isNot(FighterAction.dash));
+        after.update(0.05, MovementInput.idle(), arena); // ~0.07s post-dash
+        final dashKickB = after.update(
+          0.01,
+          MovementInput(kickPressed: true),
+          arena,
+        );
+        expect(dashKickB.attackSwing, isNotNull);
+        expect(dashKickB.attackSwing!.action, FighterAction.dashKick);
+        expect(dashKickB.attackSwing!.isDashKick, isTrue);
+        expect(dashKickB.attackSwing!.damageScale, greaterThanOrEqualTo(1.25));
 
-      // Case C: after 0.12s window expires, regular kick1 fires instead.
-      final expired = MovementController(initialPosition: Vector2(200, 230));
-      expired.update(
-        0.01,
-        MovementInput(stick: Vector2(1, 0), dashPressed: true),
-        arena,
-      );
-      for (var i = 0; i < 8; i++) {
-        expired.update(0.04, MovementInput.idle(), arena); // 0.17s post-dash
-      }
-      final regularKick = expired.update(
-        0.01,
-        MovementInput(kickPressed: true),
-        arena,
-      );
-      expect(regularKick.attackSwing!.action, FighterAction.kick1);
-      expect(regularKick.attackSwing!.isDashKick, isFalse);
-    });
+        // Case C: after 0.12s window expires, regular kick1 fires instead.
+        final expired = MovementController(initialPosition: Vector2(200, 230));
+        expired.update(
+          0.01,
+          MovementInput(stick: Vector2(1, 0), dashPressed: true),
+          arena,
+        );
+        for (var i = 0; i < 8; i++) {
+          expired.update(0.04, MovementInput.idle(), arena); // 0.17s post-dash
+        }
+        final regularKick = expired.update(
+          0.01,
+          MovementInput(kickPressed: true),
+          arena,
+        );
+        expect(regularKick.attackSwing!.action, FighterAction.kick1);
+        expect(regularKick.attackSwing!.isDashKick, isFalse);
+      },
+    );
   });
 
   group('MovementController - buffering, soft aim, perfect dodge & combat kit', () {
@@ -350,13 +382,21 @@ void main() {
       final arena = _openArena();
       final controller = MovementController(initialPosition: Vector2(360, 230));
 
-      final first = controller.update(0.01, MovementInput(kickPressed: true), arena);
+      final first = controller.update(
+        0.01,
+        MovementInput(kickPressed: true),
+        arena,
+      );
       expect(first.attackSwing?.action, FighterAction.kick1);
 
       // Advance to 0.10s before kick1 ends (0.20s total -> tap at t=0.10s).
       controller.update(0.05, MovementInput.idle(), arena);
       controller.update(0.04, MovementInput.idle(), arena);
-      final buffered = controller.update(0.01, MovementInput(kickPressed: true), arena);
+      final buffered = controller.update(
+        0.01,
+        MovementInput(kickPressed: true),
+        arena,
+      );
       expect(buffered.attackSwing, isNull);
       expect(controller.action, FighterAction.kick1);
 
@@ -387,7 +427,9 @@ void main() {
       }
 
       MovementController exhaustResources() {
-        final controller = MovementController(initialPosition: Vector2(360, 230));
+        final controller = MovementController(
+          initialPosition: Vector2(360, 230),
+        );
         // Special (0.36s duration, 2.2s CD).
         controller.update(0.01, MovementInput(specialPressed: true), arena);
         stepIdle(controller, 0.36);
@@ -417,9 +459,17 @@ void main() {
       buffered.update(0.01, MovementInput(kickPressed: true), arena);
       expect(buffered.action, FighterAction.kick1);
       stepIdle(buffered, 0.06); // t = 0.07s inside kick1 (0.20s total)
-      buffered.update(0.01, MovementInput(kickPressed: true), arena); // buffer kick2 (t=0.08s)
+      buffered.update(
+        0.01,
+        MovementInput(kickPressed: true),
+        arena,
+      ); // buffer kick2 (t=0.08s)
 
-      buffered.update(0.01, MovementInput(dashPressed: true), arena); // ~0.16s recharge left
+      buffered.update(
+        0.01,
+        MovementInput(dashPressed: true),
+        arena,
+      ); // ~0.16s recharge left
       buffered.update(0.01, MovementInput(furyPressed: true), arena);
       buffered.update(0.01, MovementInput(specialPressed: true), arena);
       buffered.update(0.01, MovementInput(kiPressed: true), arena);
@@ -438,11 +488,27 @@ void main() {
 
       // Case B: kickHeld auto-chaining is not blocked by unavailable button taps.
       final held = exhaustResources();
-      held.update(0.01, MovementInput(kickPressed: true, kickHeld: true), arena);
+      held.update(
+        0.01,
+        MovementInput(kickPressed: true, kickHeld: true),
+        arena,
+      );
       expect(held.action, FighterAction.kick1);
-      held.update(0.02, MovementInput(dashPressed: true, kickHeld: true), arena);
-      held.update(0.02, MovementInput(furyPressed: true, kickHeld: true), arena);
-      held.update(0.02, MovementInput(specialPressed: true, kickHeld: true), arena);
+      held.update(
+        0.02,
+        MovementInput(dashPressed: true, kickHeld: true),
+        arena,
+      );
+      held.update(
+        0.02,
+        MovementInput(furyPressed: true, kickHeld: true),
+        arena,
+      );
+      held.update(
+        0.02,
+        MovementInput(specialPressed: true, kickHeld: true),
+        arena,
+      );
       held.update(0.02, MovementInput(kiPressed: true, kickHeld: true), arena);
 
       MovementStepResult? kick2Held;
@@ -458,29 +524,46 @@ void main() {
       expect(held.action, FighterAction.kick2);
     });
 
-    test('buffers kick pressed 0.12s before kick1 ends under rawDt = 0.05 frames', () {
-      final arena = _openArena();
-      final controller = MovementController(initialPosition: Vector2(360, 230));
+    test(
+      'buffers kick pressed 0.12s before kick1 ends under rawDt = 0.05 frames',
+      () {
+        final arena = _openArena();
+        final controller = MovementController(
+          initialPosition: Vector2(360, 230),
+        );
 
-      final first = controller.update(0.05, MovementInput(kickPressed: true), arena);
-      expect(first.attackSwing?.action, FighterAction.kick1);
+        final first = controller.update(
+          0.05,
+          MovementInput(kickPressed: true),
+          arena,
+        );
+        expect(first.attackSwing?.action, FighterAction.kick1);
 
-      // Advance to t = 0.08s (exactly 0.12s before kick1 finishes at 0.20s).
-      controller.update(0.03, MovementInput.idle(), arena);
-      expect(controller.action, FighterAction.kick1);
+        // Advance to t = 0.08s (exactly 0.12s before kick1 finishes at 0.20s).
+        controller.update(0.03, MovementInput.idle(), arena);
+        expect(controller.action, FighterAction.kick1);
 
-      // Tap kick on a 20 FPS (0.05s) frame; buffer must not decay on capture frame.
-      final tap = controller.update(0.05, MovementInput(kickPressed: true), arena);
-      expect(tap.attackSwing, isNull); // t = 0.13s
+        // Tap kick on a 20 FPS (0.05s) frame; buffer must not decay on capture frame.
+        final tap = controller.update(
+          0.05,
+          MovementInput(kickPressed: true),
+          arena,
+        );
+        expect(tap.attackSwing, isNull); // t = 0.13s
 
-      final mid = controller.update(0.05, MovementInput.idle(), arena);
-      expect(mid.attackSwing, isNull); // t = 0.18s
+        final mid = controller.update(0.05, MovementInput.idle(), arena);
+        expect(mid.attackSwing, isNull); // t = 0.18s
 
-      final end = controller.update(0.05, MovementInput.idle(), arena); // t = 0.23s >= 0.20s
-      expect(end.attackSwing, isNotNull);
-      expect(end.attackSwing!.action, FighterAction.kick2);
-      expect(controller.action, FighterAction.kick2);
-    });
+        final end = controller.update(
+          0.05,
+          MovementInput.idle(),
+          arena,
+        ); // t = 0.23s >= 0.20s
+        expect(end.attackSwing, isNotNull);
+        expect(end.attackSwing!.action, FighterAction.kick2);
+        expect(controller.action, FighterAction.kick2);
+      },
+    );
 
     test('soft aim assist nudges toward nearby enemy within 110px and +/-35 deg; opposite stick overrides', () {
       final arena = _openArena();
@@ -579,46 +662,76 @@ void main() {
 
       // 3-hit combo progression: kick1 -> kick2 -> kick3.
       final k1StartX = controller.position.x;
-      final s1 = controller.update(0.01, MovementInput(stick: Vector2(1, 0), kickPressed: true), arena);
+      final s1 = controller.update(
+        0.01,
+        MovementInput(stick: Vector2(1, 0), kickPressed: true),
+        arena,
+      );
       expect(s1.attackSwing!.action, FighterAction.kick1);
       for (var i = 0; i < 20; i++) {
         controller.update(0.01, MovementInput.idle(), arena);
       }
       expect(controller.position.x, greaterThan(k1StartX + 8.0));
 
-      final s2 = controller.update(0.01, MovementInput(stick: Vector2(1, 0), kickPressed: true), arena);
+      final s2 = controller.update(
+        0.01,
+        MovementInput(stick: Vector2(1, 0), kickPressed: true),
+        arena,
+      );
       expect(s2.attackSwing!.action, FighterAction.kick2);
       expect(s2.attackSwing!.arcRadians, closeTo(130 * pi / 180, 0.05));
       for (var i = 0; i < 24; i++) {
         controller.update(0.01, MovementInput.idle(), arena);
       }
 
-      final s3 = controller.update(0.01, MovementInput(stick: Vector2(1, 0), kickPressed: true), arena);
+      final s3 = controller.update(
+        0.01,
+        MovementInput(stick: Vector2(1, 0), kickPressed: true),
+        arena,
+      );
       expect(s3.attackSwing!.action, FighterAction.kick3);
       expect(s3.attackSwing!.knockback, greaterThan(s2.attackSwing!.knockback));
-      expect(s3.attackSwing!.damageScale, greaterThan(s2.attackSwing!.damageScale));
+      expect(
+        s3.attackSwing!.damageScale,
+        greaterThan(s2.attackSwing!.damageScale),
+      );
       for (var i = 0; i < 32; i++) {
         controller.update(0.01, MovementInput.idle(), arena);
       }
 
       // Momdollyo Special (360°, breaksGuard, 2.2s CD).
-      final sp = controller.update(0.01, MovementInput(specialPressed: true), arena);
+      final sp = controller.update(
+        0.01,
+        MovementInput(specialPressed: true),
+        arena,
+      );
       expect(sp.attackSwing!.action, FighterAction.special);
       expect(sp.attackSwing!.breaksGuard, isTrue);
       expect(sp.attackSwing!.arcRadians, closeTo(2 * pi, 1e-4));
-      expect(controller.specialCooldown, closeTo(GameConstants.specialCooldown, 0.02));
+      expect(
+        controller.specialCooldown,
+        closeTo(GameConstants.specialCooldown, 0.02),
+      );
 
       // Cannot re-cast special while on cooldown.
       for (var i = 0; i < 10; i++) {
         controller.update(0.05, MovementInput.idle(), arena);
       }
-      final spBlocked = controller.update(0.01, MovementInput(specialPressed: true), arena);
+      final spBlocked = controller.update(
+        0.01,
+        MovementInput(specialPressed: true),
+        arena,
+      );
       expect(spBlocked.attackSwing, isNull);
 
       // Kihap Ki (3 charges with Fluxo de Ki II, 2.8 * 0.8 = 2.24s recharge).
       expect(controller.maxKiCharges, 3);
       expect(controller.kiCharges, 3);
-      final ki = controller.update(0.01, MovementInput(stick: Vector2(0, 1), kiPressed: true), arena);
+      final ki = controller.update(
+        0.01,
+        MovementInput(stick: Vector2(0, 1), kiPressed: true),
+        arena,
+      );
       expect(ki.kiCast, isNotNull);
       expect(ki.kiCast!.direction.y, closeTo(1.0, 1e-4));
       expect(controller.kiCharges, 2);
@@ -631,12 +744,20 @@ void main() {
       expect(controller.specialCooldown, closeTo(0.0, 1e-6));
 
       // Fury requires 100.0 gauge.
-      final furyBlocked = controller.update(0.01, MovementInput(furyPressed: true), arena);
+      final furyBlocked = controller.update(
+        0.01,
+        MovementInput(furyPressed: true),
+        arena,
+      );
       expect(furyBlocked.triggeredFury, isFalse);
 
       controller.addFury(100.0);
       expect(controller.furyGauge, closeTo(100.0, 1e-6));
-      final fury = controller.update(0.01, MovementInput(furyPressed: true), arena);
+      final fury = controller.update(
+        0.01,
+        MovementInput(furyPressed: true),
+        arena,
+      );
       expect(fury.triggeredFury, isTrue);
       expect(fury.attackSwing!.action, FighterAction.fury);
       expect(fury.attackSwing!.breaksGuard, isTrue);

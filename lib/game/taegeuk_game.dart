@@ -37,15 +37,7 @@ enum GameOverlayState {
 }
 
 /// Interactive hubs, stations, and exit gates within the Dojang and run rooms.
-enum DojangZone {
-  dummy,
-  altar,
-  records,
-  portal,
-  merchant,
-  sanctuary,
-  gate,
-}
+enum DojangZone { dummy, altar, records, portal, merchant, sanctuary, gate }
 
 /// Nearby contextual interaction prompt surfaced both in-world and in the HUD.
 class InteractPrompt {
@@ -143,46 +135,46 @@ class HudSnapshot {
     required this.musicEnabled,
     required this.hapticsEnabled,
     this.toastMessage,
-  })  : boons = List.unmodifiable(boons),
-        pendingBoonOffers = List.unmodifiable(pendingBoonOffers),
-        shopItems = List.unmodifiable(shopItems);
+  }) : boons = List.unmodifiable(boons),
+       pendingBoonOffers = List.unmodifiable(pendingBoonOffers),
+       shopItems = List.unmodifiable(shopItems);
 
   factory HudSnapshot.initial(MetaProgress meta) => HudSnapshot(
-        inDojang: true,
-        hasSavedRun: false,
-        hp: CombatEngine.computeMaxHp(meta: meta, boons: const []),
-        maxHp: CombatEngine.computeMaxHp(meta: meta, boons: const []),
-        shield: 0,
-        revivesLeft: meta.revivesPerRun,
-        dashCharges: meta.baseDashCharges,
-        maxDashCharges: meta.baseDashCharges,
-        dashRechargeProgress: 0.0,
-        kiCharges: meta.maxKiCharges,
-        maxKiCharges: meta.maxKiCharges,
-        kiRechargeProgress: 0.0,
-        specialCooldown: 0.0,
-        specialCooldownDuration: GameConstants.specialCooldown,
-        furyGauge: 0.0,
-        isCounterReady: false,
-        roomIndex: 0,
-        totalRooms: GameConstants.totalRooms,
-        actNumber: 0,
-        biome: Biome.dojang,
-        roomType: RoomType.dojang,
-        roomCleared: true,
-        won: 0,
-        pendingInsignias: 0,
-        totalInsignias: meta.insignias,
-        beltRank: meta.beltRank,
-        totalUpgradeRanks: meta.totalUpgradeRanks,
-        meta: meta,
-        elapsedSeconds: 0.0,
-        enemiesRemaining: 0,
-        isPaused: false,
-        sfxEnabled: meta.sfxEnabled,
-        musicEnabled: meta.musicEnabled,
-        hapticsEnabled: meta.hapticsEnabled,
-      );
+    inDojang: true,
+    hasSavedRun: false,
+    hp: CombatEngine.computeMaxHp(meta: meta, boons: const []),
+    maxHp: CombatEngine.computeMaxHp(meta: meta, boons: const []),
+    shield: 0,
+    revivesLeft: meta.revivesPerRun,
+    dashCharges: meta.baseDashCharges,
+    maxDashCharges: meta.baseDashCharges,
+    dashRechargeProgress: 0.0,
+    kiCharges: meta.maxKiCharges,
+    maxKiCharges: meta.maxKiCharges,
+    kiRechargeProgress: 0.0,
+    specialCooldown: 0.0,
+    specialCooldownDuration: GameConstants.specialCooldown,
+    furyGauge: 0.0,
+    isCounterReady: false,
+    roomIndex: 0,
+    totalRooms: GameConstants.totalRooms,
+    actNumber: 0,
+    biome: Biome.dojang,
+    roomType: RoomType.dojang,
+    roomCleared: true,
+    won: 0,
+    pendingInsignias: 0,
+    totalInsignias: meta.insignias,
+    beltRank: meta.beltRank,
+    totalUpgradeRanks: meta.totalUpgradeRanks,
+    meta: meta,
+    elapsedSeconds: 0.0,
+    enemiesRemaining: 0,
+    isPaused: false,
+    sfxEnabled: meta.sfxEnabled,
+    musicEnabled: meta.musicEnabled,
+    hapticsEnabled: meta.hapticsEnabled,
+  );
 
   final bool inDojang;
   final bool hasSavedRun;
@@ -247,9 +239,9 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     AudioService? audio,
     this.testMode = false,
     int? seed,
-  })  : _storage = storage,
-        _meta = storage.loadMeta(),
-        _rng = Random(seed) {
+  }) : _storage = storage,
+       _meta = storage.loadMeta(),
+       _rng = Random(seed) {
     this.audio = audio ?? AudioService(meta: _meta, testMode: testMode);
     _movement = MovementController(meta: _meta);
     hudNotifier = ValueNotifier<HudSnapshot>(HudSnapshot.initial(_meta));
@@ -267,8 +259,10 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       return Vector2(480.0, GameConstants.logicalHeight);
     }
     final aspect = viewportSize.x / viewportSize.y;
-    final width = (GameConstants.logicalHeight * aspect)
-        .clamp(1.0, GameConstants.minArenaWidth);
+    final width = (GameConstants.logicalHeight * aspect).clamp(
+      1.0,
+      GameConstants.minArenaWidth,
+    );
     return Vector2(width, GameConstants.logicalHeight);
   }
 
@@ -316,7 +310,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   final Set<String> _knownDeadIds = {};
   final List<YSorterPropComponent> _gateProps = [];
   final List<({DojangZone zone, String label, YSorterPropComponent prop})>
-      _stationProps = [];
+  _stationProps = [];
   FighterComponent? _fighterComponent;
 
   final List<KiProjectile> _kiProjectiles = [];
@@ -366,7 +360,8 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   bool get inDojang => _inDojang;
   Vector2 get playerPosition => _movement.position;
   List<EnemyInstance> get enemies => List.unmodifiable(_enemies);
-  List<BoonOffer> get pendingBoonOffers => List.unmodifiable(_pendingBoonOffers);
+  List<BoonOffer> get pendingBoonOffers =>
+      List.unmodifiable(_pendingBoonOffers);
 
   @override
   Color backgroundColor() => GameConstants.inkBlack;
@@ -417,8 +412,9 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
 
   Future<void> _loadAtlasAssets() async {
     try {
-      final manifestJson =
-          await rootBundle.loadString('assets/images/atlas_manifest.json');
+      final manifestJson = await rootBundle.loadString(
+        'assets/images/atlas_manifest.json',
+      );
       final heroImage = await images.load('hero_sheet.png');
       final beltImage = await images.load('hero_belt_overlay.png');
       final enemiesImage = await images.load('enemies_sheet.png');
@@ -618,12 +614,14 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     _hasSavedRunCache = true;
     _savedRunRoomCache = saved.roomIndex;
     _inDojang = false;
-    _pendingScrollFromRoom = !saved.roomCleared &&
+    _pendingScrollFromRoom =
+        !saved.roomCleared &&
         saved.pendingScrollUpgrade &&
         saved.roomType != RoomType.merchant &&
         saved.roomType != RoomType.sanctuary;
 
-    final shouldSpawnEnemies = !saved.roomCleared &&
+    final shouldSpawnEnemies =
+        !saved.roomCleared &&
         saved.roomType != RoomType.merchant &&
         saved.roomType != RoomType.sanctuary;
     _enterRoom(saved, spawnEnemies: shouldSpawnEnemies);
@@ -636,6 +634,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         _isPaused = true;
         overlayNotifier.value = GameOverlayState.scrollUpgrade;
       } else {
+        _pendingScrollFromRoom = false;
         _activeRun = saved.copyWith(pendingScrollUpgrade: false);
         _commitRoomBoundaryCheckpoint(_activeRun!);
         overlayNotifier.value = GameOverlayState.playing;
@@ -675,7 +674,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     );
     final nextMaxHp =
         CombatEngine.computeMaxHp(meta: _meta, boons: applied.boons) +
-            bonusMaxHp;
+        bonusMaxHp;
     final maxHpGain = max(0, nextMaxHp - run.maxHp);
     final nextHp = (run.hp + maxHpGain).clamp(0, nextMaxHp);
 
@@ -858,8 +857,13 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
 
   void closeOverlay() {
     _clearPendingInputs();
-    overlayNotifier.value = GameOverlayState.playing;
-    _isPaused = false;
+    final current = overlayNotifier.value;
+    var target = GameOverlayState.values[_previousOverlayIndex];
+    if (target == current || target == GameOverlayState.pause) {
+      target = GameOverlayState.playing;
+    }
+    overlayNotifier.value = target;
+    _isPaused = target != GameOverlayState.playing;
     _emitHudSnapshot();
   }
 
@@ -880,7 +884,8 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
 
   void resumeFromPause() {
     _clearPendingInputs();
-    overlayNotifier.value = _previousOverlayIndex == GameOverlayState.pause.index
+    overlayNotifier.value =
+        _previousOverlayIndex == GameOverlayState.pause.index
         ? GameOverlayState.playing
         : GameOverlayState.values[_previousOverlayIndex];
     _isPaused = overlayNotifier.value != GameOverlayState.playing;
@@ -954,7 +959,8 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
 
     // Read combined touch/keyboard movement input.
     final stick = _resolveCombinedStick();
-    final kickHeld = _touchKickHeld ||
+    final kickHeld =
+        _touchKickHeld ||
         _pressedKeys.contains(LogicalKeyboardKey.keyJ) ||
         _pressedKeys.contains(LogicalKeyboardKey.keyZ);
     final input = MovementInput(
@@ -962,8 +968,10 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       kickHeld: kickHeld,
       kickPressed: _consumeFlag(_queuedKick, () => _queuedKick = false),
       dashPressed: _consumeFlag(_queuedDash, () => _queuedDash = false),
-      specialPressed:
-          _consumeFlag(_queuedSpecial, () => _queuedSpecial = false),
+      specialPressed: _consumeFlag(
+        _queuedSpecial,
+        () => _queuedSpecial = false,
+      ),
       kiPressed: _consumeFlag(_queuedKi, () => _queuedKi = false),
       furyPressed: _consumeFlag(_queuedFury, () => _queuedFury = false),
     );
@@ -1020,8 +1028,9 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     }
 
     // Freeze simulation during hitstop while keeping VFX & shake readable.
-    final simDt =
-        _movement.hitstopTimer > 0.0 ? 0.0 : clampedDt * _movement.effectiveTimeScale;
+    final simDt = _movement.hitstopTimer > 0.0
+        ? 0.0
+        : clampedDt * _movement.effectiveTimeScale;
 
     if (simDt > 0.0) {
       _updateHazardsAndStatuses(simDt, boons);
@@ -1105,7 +1114,8 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
 
   void _handleAttackSwing(AttackSwingEvent swing, List<EquippedBoon> boons) {
     final isSpecial = swing.action == FighterAction.special;
-    final isHeavy = swing.action == FighterAction.kick3 ||
+    final isHeavy =
+        swing.action == FighterAction.kick3 ||
         swing.action == FighterAction.dashKick ||
         isSpecial ||
         swing.action == FighterAction.fury;
@@ -1117,18 +1127,22 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     }
 
     final slashColor = switch (swing.action) {
-      FighterAction.special => boons.any((b) => b.id == BoonId.tornadoSolar)
-          ? const Color(0xFFFF6B1A)
-          : GameConstants.imperialGold,
-      FighterAction.fury => GameConstants.imperialGold,
+      FighterAction.special =>
+        boons.any((b) => b.id == BoonId.tornadoSolar)
+            ? const Color(0xFFFF6B1A)
+            : GameConstants.imperialGold,
+      FighterAction.fury =>
+        (CombatEngine.dominantTrigram(boons)?.color ??
+            GameConstants.imperialGold),
       FighterAction.kick3 => GameConstants.taegeukCrimson,
-      _ => boons.any((b) => b.id == BoonId.chamaDoDragao)
-          ? const Color(0xFFFF6B1A)
-          : boons.any((b) => b.id == BoonId.mareGelida)
-              ? const Color(0xFF6CD4FF)
-              : boons.any((b) => b.id == BoonId.chuteRelampago)
-                  ? GameConstants.imperialGold
-                  : GameConstants.taegeukCrimson,
+      _ =>
+        boons.any((b) => b.id == BoonId.chamaDoDragao)
+            ? const Color(0xFFFF6B1A)
+            : boons.any((b) => b.id == BoonId.mareGelida)
+            ? const Color(0xFF6CD4FF)
+            : boons.any((b) => b.id == BoonId.chuteRelampago)
+            ? GameConstants.imperialGold
+            : GameConstants.taegeukCrimson,
     };
 
     final effectiveRange = CombatEngine.effectiveSwingRange(
@@ -1145,6 +1159,16 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         maxLife: isSpecial ? 0.24 : 0.15,
       ),
     );
+    if (swing.action == FighterAction.fury) {
+      _spawnExpandingRing(
+        swing.origin,
+        10.0,
+        effectiveRange,
+        CombatEngine.dominantTrigram(boons)?.color ??
+            GameConstants.imperialGold,
+        strokeWidth: 3.0,
+      );
+    }
     if (isSpecial && boons.any((b) => b.id == BoonId.terremotoNaeryo)) {
       _spawnExpandingRing(
         swing.origin,
@@ -1199,8 +1223,9 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       enemy.hitFlashTimer = 0.12;
       if (enemy.isDummy) {
         _recordDummyHit(result.damage);
-        _enemyComponents[enemy.id]
-            ?.notifyDummyHit(fromRight: swing.origin.x > enemy.position.x);
+        _enemyComponents[enemy.id]?.notifyDummyHit(
+          fromRight: swing.origin.x > enemy.position.x,
+        );
       }
 
       final pushDir = (enemy.position - swing.origin).length2 > 1e-4
@@ -1217,8 +1242,8 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       final textColor = result.isCrit
           ? GameConstants.imperialGold
           : (result.guardBlocked
-              ? const Color(0xFFAAB4C8)
-              : GameConstants.dobokWhite);
+                ? const Color(0xFFAAB4C8)
+                : GameConstants.dobokWhite);
       _spawnFloatingText(
         result.isCrit ? '${result.damage}!' : '${result.damage}',
         enemy.position + Vector2((_rng.nextDouble() - 0.5) * 10, -24),
@@ -1266,7 +1291,8 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       for (final chain in result.chainHits) {
         final other = _findEnemyById(chain.targetId);
         if (other == null) continue;
-        if (result.triggeredEffects.contains('chuteRelampago')) {
+        if (result.triggeredEffects.contains('chuteRelampago') ||
+            result.triggeredEffects.contains('fury_geon')) {
           _bolts.add(
             LightningBoltVfx(
               from: enemy.position + Vector2(0, -10),
@@ -1359,7 +1385,8 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       proj.life -= simDt;
       proj.position += proj.velocity * simDt;
 
-      final outOfBounds = !_currentArena.playableRect.contains(
+      final outOfBounds =
+          !_currentArena.playableRect.contains(
             Offset(proj.position.x, proj.position.y),
           ) ||
           _currentArena.obstacles.any(
@@ -1389,8 +1416,9 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         enemy.hitFlashTimer = 0.12;
         if (enemy.isDummy) {
           _recordDummyHit(hit.damage);
-          _enemyComponents[enemy.id]
-              ?.notifyDummyHit(fromRight: proj.position.x > enemy.position.x);
+          _enemyComponents[enemy.id]?.notifyDummyHit(
+            fromRight: proj.position.x > enemy.position.x,
+          );
         }
         _spawnFloatingText(
           '${hit.damage}',
@@ -1504,7 +1532,8 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       proj.life -= simDt;
       proj.position += proj.velocity * simDt;
 
-      final outOfBounds = !_currentArena.playableRect.contains(
+      final outOfBounds =
+          !_currentArena.playableRect.contains(
             Offset(proj.position.x, proj.position.y),
           ) ||
           _currentArena.obstacles.any(
@@ -1545,7 +1574,11 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     for (final rect in _currentArena.floorHazards) {
       if (rect.contains(Offset(p.x, p.y))) {
         _hitFloorSpikeThisCycle = true;
-        _damagePlayer(10, sourcePos: Vector2(rect.center.dx, rect.center.dy), boons: boons);
+        _damagePlayer(
+          10,
+          sourcePos: Vector2(rect.center.dx, rect.center.dy),
+          boons: boons,
+        );
         break;
       }
     }
@@ -1620,8 +1653,10 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
 
     if (nextHp <= 0) {
       if (_activeRun!.revivesLeft > 0) {
-        final revivedHp =
-            max(1, (_activeRun!.maxHp * GameConstants.reviveHpFraction).round());
+        final revivedHp = max(
+          1,
+          (_activeRun!.maxHp * GameConstants.reviveHpFraction).round(),
+        );
         _activeRun = _activeRun!.copyWith(
           hp: revivedHp,
           revivesLeft: _activeRun!.revivesLeft - 1,
@@ -1728,11 +1763,14 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     final door = run.nextDoors.where((d) => d.id == doorId).firstOrNull;
     if (door == null) return;
 
-    final nextRoomIndex = (run.roomIndex + 1).clamp(1, GameConstants.totalRooms);
+    final nextRoomIndex = (run.roomIndex + 1).clamp(
+      1,
+      GameConstants.totalRooms,
+    );
     final nextBiome = RoomDirector.biomeForRoom(nextRoomIndex);
     final nextType = door.nextRoomType;
-    final nextShop = (nextType == RoomType.merchant ||
-            nextType == RoomType.sanctuary)
+    final nextShop =
+        (nextType == RoomType.merchant || nextType == RoomType.sanctuary)
         ? RoomDirector.generateShopStock(nextRoomIndex, _rng)
         : const <ShopItem>[];
 
@@ -1747,9 +1785,10 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       case DoorRewardType.trigramBoon:
         pendingTrigram = door.trigram ?? Trigram.geon;
       case DoorRewardType.ginsengTea:
-        nextMaxHp += door.bonusAmount > 0 ? door.bonusAmount : 25;
-        nextHp = (nextHp + 25).clamp(0, nextMaxHp);
-        _showToast('Chá de Ginseng: +25 Vida Máx.');
+        final ginsengGain = door.bonusAmount > 0 ? door.bonusAmount : 25;
+        nextMaxHp += ginsengGain;
+        nextHp = (nextHp + ginsengGain).clamp(0, nextMaxHp);
+        _showToast('Chá de Ginseng: +$ginsengGain Vida Máx.');
       case DoorRewardType.won:
         final wonGain = door.bonusAmount > 0 ? door.bonusAmount : 60;
         nextWon += wonGain;
@@ -1859,15 +1898,17 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     final run = _activeRun;
     if (run == null) return;
 
-    final roomsCleared = victory ? GameConstants.totalRooms : max(0, run.roomIndex - 1);
-    final rawInsignias = run.pendingInsignias +
-        (victory ? 60 : 0) +
-        roomsCleared * 5;
-    final earned =
-        (rawInsignias * (1.0 + _meta.beltRank.insigniaBonus)).round();
+    final roomsCleared = victory
+        ? GameConstants.totalRooms
+        : max(0, run.roomIndex - 1);
+    final rawInsignias =
+        run.pendingInsignias + (victory ? 60 : 0) + roomsCleared * 5;
+    final earned = (rawInsignias * (1.0 + _meta.beltRank.insigniaBonus))
+        .round();
 
     final newBestRoom = run.roomIndex > _meta.bestRoom;
-    final newBestTime = victory &&
+    final newBestTime =
+        victory &&
         (_meta.bestClearSeconds == null ||
             run.elapsedSeconds < _meta.bestClearSeconds!);
 
@@ -1876,7 +1917,9 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       totalRuns: _meta.totalRuns + 1,
       totalWins: _meta.totalWins + (victory ? 1 : 0),
       bestRoom: max(_meta.bestRoom, run.roomIndex),
-      bestClearSeconds: newBestTime ? run.elapsedSeconds : _meta.bestClearSeconds,
+      bestClearSeconds: newBestTime
+          ? run.elapsedSeconds
+          : _meta.bestClearSeconds,
     );
     _storage.saveMeta(_meta);
     _storage.clearActiveRun();
@@ -1936,6 +1979,9 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   void _loadDojangWorld() {
     _clearWorld();
     _inDojang = true;
+    _dummyCombo = 0;
+    _dummyResetTimer = 0.0;
+    _dummyHits.clear();
     _combat.resetRoomState();
     _currentArena = ArenaLayouts.forBiome(Biome.dojang);
     _dojangHp = CombatEngine.computeMaxHp(meta: _meta, boons: const []);
@@ -1956,6 +2002,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         kind: ArenaPropKind.altarBelts,
         position: center + Vector2(-128, -28),
         atlas: _atlas,
+        microLabel: 'Altar',
       ),
     );
     _attachProp(
@@ -1972,6 +2019,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         kind: ArenaPropKind.recordsBoard,
         position: center + Vector2(-118, 66),
         atlas: _atlas,
+        microLabel: 'Recordes',
       ),
     );
     _attachStation(
@@ -1981,6 +2029,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         kind: ArenaPropKind.portalTaegeuk,
         position: Vector2(center.x, _currentArena.playableRect.top + 32),
         atlas: _atlas,
+        microLabel: 'Portal',
       ),
     );
 
@@ -2024,8 +2073,8 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     _spikeClock = 0.0;
     _hitFloorSpikeThisCycle = false;
 
-    final isBossRoom = run.roomType == RoomType.miniBoss ||
-        run.roomType == RoomType.finalBoss;
+    final isBossRoom =
+        run.roomType == RoomType.miniBoss || run.roomType == RoomType.finalBoss;
     _currentArena = ArenaLayouts.forBiome(run.biome, isBossRoom: isBossRoom);
 
     final spawn = Vector2(
@@ -2042,9 +2091,8 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       final obs = _currentArena.obstacles[i];
       final kind = switch (run.biome) {
         Biome.hanokCourtyard => ArenaPropKind.pillar,
-        Biome.bambooForest => i.isEven
-            ? ArenaPropKind.bambooCluster
-            : ArenaPropKind.jangseung,
+        Biome.bambooForest =>
+          i.isEven ? ArenaPropKind.bambooCluster : ArenaPropKind.jangseung,
         Biome.mountainTemple => ArenaPropKind.brazier,
         Biome.dojang => ArenaPropKind.pillar,
       };
@@ -2266,7 +2314,8 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         }
       }
       for (final gate in _gateProps) {
-        if (gate.doorOption?.id == best.doorId && best.zone == DojangZone.gate) {
+        if (gate.doorOption?.id == best.doorId &&
+            best.zone == DojangZone.gate) {
           gate.isHighlighted = true;
         }
       }
@@ -2301,10 +2350,12 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     var shakeY = 0.0;
     if (_shakeTimer > 0.0 && _shakeMagnitude > 0.0) {
       final wobble = sin(_simClock * 95.0);
-      shakeX = (_shakeDir.x * 0.6 + (_rng.nextDouble() - 0.5) * 0.8) *
+      shakeX =
+          (_shakeDir.x * 0.6 + (_rng.nextDouble() - 0.5) * 0.8) *
           _shakeMagnitude *
           wobble;
-      shakeY = (_shakeDir.y * 0.6 + (_rng.nextDouble() - 0.5) * 0.8) *
+      shakeY =
+          (_shakeDir.y * 0.6 + (_rng.nextDouble() - 0.5) * 0.8) *
           _shakeMagnitude;
     }
 
@@ -2321,7 +2372,9 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   void _triggerShake(double magnitude, double duration, Vector2 direction) {
     _shakeMagnitude = max(_shakeMagnitude, magnitude);
     _shakeTimer = max(_shakeTimer, duration);
-    _shakeDir = direction.length2 > 1e-4 ? direction.normalized() : Vector2(1, 0);
+    _shakeDir = direction.length2 > 1e-4
+        ? direction.normalized()
+        : Vector2(1, 0);
   }
 
   void _updateToastAndParticles(double dt) {
@@ -2365,7 +2418,9 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     if (_ambientParticleTimer >= 0.22 && _particles.length < _maxParticles) {
       _ambientParticleTimer = 0.0;
       final play = _currentArena.playableRect;
-      final biome = _inDojang ? Biome.dojang : (_activeRun?.biome ?? Biome.hanokCourtyard);
+      final biome = _inDojang
+          ? Biome.dojang
+          : (_activeRun?.biome ?? Biome.hanokCourtyard);
       final spawnX = play.left + _rng.nextDouble() * play.width;
       switch (biome) {
         case Biome.dojang:
@@ -2373,7 +2428,10 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
           _particles.add(
             BurstParticle(
               position: Vector2(spawnX, play.top + _rng.nextDouble() * 40),
-              velocity: Vector2(12 + _rng.nextDouble() * 14, 14 + _rng.nextDouble() * 10),
+              velocity: Vector2(
+                12 + _rng.nextDouble() * 14,
+                14 + _rng.nextDouble() * 10,
+              ),
               color: const Color(0xFFFFB7C5),
               size: 2.0,
               maxLife: 2.8,
@@ -2383,7 +2441,10 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
           _particles.add(
             BurstParticle(
               position: Vector2(spawnX, play.top + _rng.nextDouble() * 35),
-              velocity: Vector2(-10 - _rng.nextDouble() * 16, 18 + _rng.nextDouble() * 12),
+              velocity: Vector2(
+                -10 - _rng.nextDouble() * 16,
+                18 + _rng.nextDouble() * 12,
+              ),
               color: GameConstants.dancheongJade,
               size: 2.0,
               maxLife: 2.5,
@@ -2393,7 +2454,10 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
           _particles.add(
             BurstParticle(
               position: Vector2(spawnX, play.bottom - _rng.nextDouble() * 35),
-              velocity: Vector2((_rng.nextDouble() - 0.5) * 14, -22 - _rng.nextDouble() * 18),
+              velocity: Vector2(
+                (_rng.nextDouble() - 0.5) * 14,
+                -22 - _rng.nextDouble() * 18,
+              ),
               color: _rng.nextBool()
                   ? GameConstants.imperialGold
                   : const Color(0xFFFF6B1A),
@@ -2605,15 +2669,17 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       }
     }
 
-    final enemiesRemaining = _enemies.where((e) => !e.isDummy && !e.isDead).length;
+    final enemiesRemaining = _enemies
+        .where((e) => !e.isDummy && !e.isDead)
+        .length;
 
     hudNotifier.value = HudSnapshot(
       inDojang: _inDojang,
       hasSavedRun: _hasSavedRunCache,
       savedRunRoomIndex: _savedRunRoomCache,
       hp: run?.hp ?? _dojangHp,
-      maxHp: run?.maxHp ??
-          CombatEngine.computeMaxHp(meta: _meta, boons: const []),
+      maxHp:
+          run?.maxHp ?? CombatEngine.computeMaxHp(meta: _meta, boons: const []),
       shield: run?.shield ?? _dojangShield,
       revivesLeft: run?.revivesLeft ?? _meta.revivesPerRun,
       dashCharges: _movement.dashCharges,

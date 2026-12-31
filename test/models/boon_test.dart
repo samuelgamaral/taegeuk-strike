@@ -5,28 +5,33 @@ import 'package:taegeuk_strike/models/boon.dart';
 
 void main() {
   group('BoonCatalog structure', () {
-    test('contains exactly 16 Boons, 4 per Trigram with required slot layout', () {
-      expect(BoonCatalog.all.length, 16);
-      expect(BoonId.values.length, 16);
+    test(
+      'contains exactly 16 Boons, 4 per Trigram with required slot layout',
+      () {
+        expect(BoonCatalog.all.length, 16);
+        expect(BoonId.values.length, 16);
 
-      for (final trigram in Trigram.values) {
-        final boons = BoonCatalog.byTrigram(trigram);
-        expect(boons.length, 4, reason: '$trigram should have 4 boons');
-        expect(boons.where((b) => b.slot == BoonSlot.kick).length, 1);
-        expect(boons.where((b) => b.slot == BoonSlot.dash).length, 1);
-        expect(
-          boons
-              .where((b) => b.slot == BoonSlot.special || b.slot == BoonSlot.ki)
-              .length,
-          1,
-        );
-        expect(boons.where((b) => b.slot == BoonSlot.passive).length, 1);
-        for (final boon in boons) {
-          expect(boon.name, isNotEmpty);
-          expect(boon.description, isNotEmpty);
+        for (final trigram in Trigram.values) {
+          final boons = BoonCatalog.byTrigram(trigram);
+          expect(boons.length, 4, reason: '$trigram should have 4 boons');
+          expect(boons.where((b) => b.slot == BoonSlot.kick).length, 1);
+          expect(boons.where((b) => b.slot == BoonSlot.dash).length, 1);
+          expect(
+            boons
+                .where(
+                  (b) => b.slot == BoonSlot.special || b.slot == BoonSlot.ki,
+                )
+                .length,
+            1,
+          );
+          expect(boons.where((b) => b.slot == BoonSlot.passive).length, 1);
+          for (final boon in boons) {
+            expect(boon.name, isNotEmpty);
+            expect(boon.description, isNotEmpty);
+          }
         }
-      }
-    });
+      },
+    );
   });
 
   group('BoonPoolService.rollOffers (Review Focus #3)', () {
@@ -42,14 +47,11 @@ void main() {
           offers.map((o) => o.boonId),
           isNot(contains(BoonId.espiritoArdente)),
         );
-        expect(
-          offers.map((o) => o.boonId).toSet(),
-          {
-            BoonId.chamaDoDragao,
-            BoonId.rastroIncandescente,
-            BoonId.tornadoSolar,
-          },
-        );
+        expect(offers.map((o) => o.boonId).toSet(), {
+          BoonId.chamaDoDragao,
+          BoonId.rastroIncandescente,
+          BoonId.tornadoSolar,
+        });
       }
     });
 
@@ -69,10 +71,7 @@ void main() {
           rng: Random(7),
         );
         expect(offers.length, 3);
-        expect(
-          offers.map((o) => o.boonId),
-          contains(BoonId.espiritoArdente),
-        );
+        expect(offers.map((o) => o.boonId), contains(BoonId.espiritoArdente));
       }
     });
 
@@ -95,10 +94,7 @@ void main() {
         rng: Random(11),
       );
       expect(offers2.length, 3);
-      expect(
-        offers2.where((o) => o.kind == BoonOfferKind.newBoon).length,
-        2,
-      );
+      expect(offers2.where((o) => o.kind == BoonOfferKind.newBoon).length, 2);
       expect(
         offers2.where((o) => o.kind == BoonOfferKind.upgradeOwned).length,
         1,
@@ -118,10 +114,7 @@ void main() {
         rng: Random(12),
       );
       expect(offers3.length, 3);
-      expect(
-        offers3.where((o) => o.kind == BoonOfferKind.newBoon).length,
-        1,
-      );
+      expect(offers3.where((o) => o.kind == BoonOfferKind.newBoon).length, 1);
       expect(
         offers3.where((o) => o.kind == BoonOfferKind.upgradeOwned).length,
         2,
@@ -147,7 +140,8 @@ void main() {
       );
 
       final owned4Maxed = [
-        for (final boon in owned4) boon.copyWith(level: BoonPoolService.maxLevel),
+        for (final boon in owned4)
+          boon.copyWith(level: BoonPoolService.maxLevel),
       ];
       final offersFallback = BoonPoolService.rollOffers(
         trigram: Trigram.geon,

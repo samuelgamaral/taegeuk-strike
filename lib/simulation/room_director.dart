@@ -14,7 +14,12 @@ abstract final class RoomDirector {
   /// Maps room index `1..9` to its South Korean biome act.
   static Biome biomeForRoom(int roomIndex) {
     if (roomIndex < 1 || roomIndex > GameConstants.totalRooms) {
-      throw RangeError.range(roomIndex, 1, GameConstants.totalRooms, 'roomIndex');
+      throw RangeError.range(
+        roomIndex,
+        1,
+        GameConstants.totalRooms,
+        'roomIndex',
+      );
     }
     if (roomIndex <= 3) return Biome.hanokCourtyard;
     if (roomIndex <= 6) return Biome.bambooForest;
@@ -24,7 +29,12 @@ abstract final class RoomDirector {
   /// Maps room index `1..9` to its default encounter [RoomType].
   static RoomType roomTypeForRoom(int roomIndex) {
     if (roomIndex < 1 || roomIndex > GameConstants.totalRooms) {
-      throw RangeError.range(roomIndex, 1, GameConstants.totalRooms, 'roomIndex');
+      throw RangeError.range(
+        roomIndex,
+        1,
+        GameConstants.totalRooms,
+        'roomIndex',
+      );
     }
     return switch (roomIndex) {
       3 => RoomType.miniBoss,
@@ -161,7 +171,7 @@ abstract final class RoomDirector {
     }
 
     final nextRoom = currentRoomIndex + 1;
-    final hasBoons = state.boons.isNotEmpty;
+    final hasBoons = state.boons.any((b) => b.level < BoonPoolService.maxLevel);
     final act = nextRoom <= 3 ? 1 : (nextRoom <= 6 ? 2 : 3);
     final wonReward = 55 + act * 15;
     final insigniaReward = 8 + act * 4;
@@ -277,7 +287,8 @@ abstract final class RoomDirector {
         id: 'shop_r${roomIndex}_insignia',
         kind: ShopItemKind.insignia,
         title: 'Insígnia de Faixa',
-        description: 'Concede +${roomIndex >= 7 ? 18 : 12} Insígnias permanentes.',
+        description:
+            'Concede +${roomIndex >= 7 ? 18 : 12} Insígnias permanentes.',
         priceWon: 70 + actBonus,
       ),
     ];
@@ -311,41 +322,41 @@ abstract final class RoomDirector {
 
     return switch (roomIndex) {
       1 => const [
-          EnemyType.recrutaSombrio,
-          EnemyType.recrutaSombrio,
-          EnemyType.recrutaSombrio,
-        ],
+        EnemyType.recrutaSombrio,
+        EnemyType.recrutaSombrio,
+        EnemyType.recrutaSombrio,
+      ],
       2 => const [
-          EnemyType.recrutaSombrio,
-          EnemyType.recrutaSombrio,
-          EnemyType.arqueiroEspiritual,
-          EnemyType.mongeEscudo,
-        ],
+        EnemyType.recrutaSombrio,
+        EnemyType.recrutaSombrio,
+        EnemyType.arqueiroEspiritual,
+        EnemyType.mongeEscudo,
+      ],
       4 => const [
-          EnemyType.recrutaSombrio,
-          EnemyType.recrutaSombrio,
-          EnemyType.assassinoBambu,
-          EnemyType.arqueiroEspiritual,
-        ],
+        EnemyType.recrutaSombrio,
+        EnemyType.recrutaSombrio,
+        EnemyType.assassinoBambu,
+        EnemyType.arqueiroEspiritual,
+      ],
       5 => const [
-          EnemyType.assassinoBambu,
-          EnemyType.assassinoBambu,
-          EnemyType.mongeEscudo,
-          EnemyType.arqueiroEspiritual,
-        ],
+        EnemyType.assassinoBambu,
+        EnemyType.assassinoBambu,
+        EnemyType.mongeEscudo,
+        EnemyType.arqueiroEspiritual,
+      ],
       7 => const [
-          EnemyType.mongeEscudo,
-          EnemyType.mongeEscudo,
-          EnemyType.assassinoBambu,
-          EnemyType.assassinoBambu,
-          EnemyType.arqueiroEspiritual,
-          EnemyType.arqueiroEspiritual,
-        ],
+        EnemyType.mongeEscudo,
+        EnemyType.mongeEscudo,
+        EnemyType.assassinoBambu,
+        EnemyType.assassinoBambu,
+        EnemyType.arqueiroEspiritual,
+        EnemyType.arqueiroEspiritual,
+      ],
       _ => const [
-          EnemyType.recrutaSombrio,
-          EnemyType.arqueiroEspiritual,
-          EnemyType.mongeEscudo,
-        ],
+        EnemyType.recrutaSombrio,
+        EnemyType.arqueiroEspiritual,
+        EnemyType.mongeEscudo,
+      ],
     };
   }
 

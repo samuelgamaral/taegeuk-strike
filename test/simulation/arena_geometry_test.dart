@@ -14,57 +14,60 @@ bool _circleOverlapsRect(Vector2 center, double radius, Rect rect) {
 
 void main() {
   group('ArenaLayouts', () {
-    test('every biome and boss room satisfies minimum 680x420 outer bounds', () {
-      for (final biome in Biome.values) {
-        for (final isBoss in [false, true]) {
-          final layout = ArenaLayouts.forBiome(biome, isBossRoom: isBoss);
-          expect(
-            layout.outerWidth,
-            greaterThanOrEqualTo(GameConstants.minArenaWidth),
-            reason: '$biome (boss=$isBoss) outerWidth must be >= 680',
-          );
-          expect(
-            layout.outerHeight,
-            greaterThanOrEqualTo(GameConstants.minArenaHeight),
-            reason: '$biome (boss=$isBoss) outerHeight must be >= 420',
-          );
-
-          final playable = layout.playableRect;
-          expect(playable.left, greaterThan(0));
-          expect(playable.top, greaterThan(0));
-          expect(playable.right, lessThan(layout.outerWidth));
-          expect(playable.bottom, lessThan(layout.outerHeight));
-
-          for (final obstacle in layout.obstacles) {
+    test(
+      'every biome and boss room satisfies minimum 680x420 outer bounds',
+      () {
+        for (final biome in Biome.values) {
+          for (final isBoss in [false, true]) {
+            final layout = ArenaLayouts.forBiome(biome, isBossRoom: isBoss);
             expect(
-              playable.contains(obstacle.topLeft) &&
-                  playable.contains(obstacle.bottomRight),
-              isTrue,
-              reason: 'Obstacle $obstacle must sit within $playable',
+              layout.outerWidth,
+              greaterThanOrEqualTo(GameConstants.minArenaWidth),
+              reason: '$biome (boss=$isBoss) outerWidth must be >= 680',
             );
-          }
-
-          for (final hazard in layout.floorHazards) {
             expect(
-              playable.contains(hazard.topLeft) &&
-                  playable.contains(hazard.bottomRight),
-              isTrue,
-              reason: 'Floor hazard $hazard must sit within $playable',
+              layout.outerHeight,
+              greaterThanOrEqualTo(GameConstants.minArenaHeight),
+              reason: '$biome (boss=$isBoss) outerHeight must be >= 420',
             );
-          }
 
-          // Center spawn point must be unobstructed for player radius 10.
-          final center = Vector2(playable.center.dx, playable.center.dy);
-          for (final obstacle in layout.obstacles) {
-            expect(
-              _circleOverlapsRect(center, 10.0, obstacle),
-              isFalse,
-              reason: '$biome (boss=$isBoss) center spawn overlaps $obstacle',
-            );
+            final playable = layout.playableRect;
+            expect(playable.left, greaterThan(0));
+            expect(playable.top, greaterThan(0));
+            expect(playable.right, lessThan(layout.outerWidth));
+            expect(playable.bottom, lessThan(layout.outerHeight));
+
+            for (final obstacle in layout.obstacles) {
+              expect(
+                playable.contains(obstacle.topLeft) &&
+                    playable.contains(obstacle.bottomRight),
+                isTrue,
+                reason: 'Obstacle $obstacle must sit within $playable',
+              );
+            }
+
+            for (final hazard in layout.floorHazards) {
+              expect(
+                playable.contains(hazard.topLeft) &&
+                    playable.contains(hazard.bottomRight),
+                isTrue,
+                reason: 'Floor hazard $hazard must sit within $playable',
+              );
+            }
+
+            // Center spawn point must be unobstructed for player radius 10.
+            final center = Vector2(playable.center.dx, playable.center.dy);
+            for (final obstacle in layout.obstacles) {
+              expect(
+                _circleOverlapsRect(center, 10.0, obstacle),
+                isFalse,
+                reason: '$biome (boss=$isBoss) center spawn overlaps $obstacle',
+              );
+            }
           }
         }
-      }
-    });
+      },
+    );
   });
 
   group('ArenaGeometry.resolveCircleMove', () {
@@ -107,58 +110,58 @@ void main() {
       expect(result.wallNormal.length, closeTo(1.0, 1e-5));
     });
 
-    test('clamps extreme dash delta inside playable corners without exiting', () {
-      final result = ArenaGeometry.resolveCircleMove(
-        from: Vector2(560, 320),
-        delta: Vector2(250, 200),
-        radius: 10,
-        bounds: bounds,
-      );
+    test(
+      'clamps extreme dash delta inside playable corners without exiting',
+      () {
+        final result = ArenaGeometry.resolveCircleMove(
+          from: Vector2(560, 320),
+          delta: Vector2(250, 200),
+          radius: 10,
+          bounds: bounds,
+        );
 
-      expect(result.hitWall, isTrue);
-      expect(result.position.x, closeTo(playable.right - 10, 1e-5));
-      expect(result.position.y, closeTo(playable.bottom - 10, 1e-5));
-      expect(result.wallNormal.length, closeTo(1.0, 1e-5));
-      expect(result.wallNormal.x, lessThan(0));
-      expect(result.wallNormal.y, lessThan(0));
-    });
+        expect(result.hitWall, isTrue);
+        expect(result.position.x, closeTo(playable.right - 10, 1e-5));
+        expect(result.position.y, closeTo(playable.bottom - 10, 1e-5));
+        expect(result.wallNormal.length, closeTo(1.0, 1e-5));
+        expect(result.wallNormal.x, lessThan(0));
+        expect(result.wallNormal.y, lessThan(0));
+      },
+    );
 
-    test('slides smoothly around pillar corner without snagging or penetrating', () {
-      // Approach top-left corner (320, 200) on the upper arc -> glides over top.
-      final overTop = ArenaGeometry.resolveCircleMove(
-        from: Vector2(310, 191),
-        delta: Vector2(25, 10),
-        radius: 10,
-        bounds: bounds,
-      );
+    test(
+      'slides smoothly around pillar corner without snagging or penetrating',
+      () {
+        // Approach top-left corner (320, 200) on the upper arc -> glides over top.
+        final overTop = ArenaGeometry.resolveCircleMove(
+          from: Vector2(310, 191),
+          delta: Vector2(25, 10),
+          radius: 10,
+          bounds: bounds,
+        );
 
-      expect(overTop.hitWall, isTrue);
-      expect(overTop.wallNormal.length, closeTo(1.0, 1e-4));
-      expect(
-        _circleOverlapsRect(overTop.position, 10, pillar),
-        isFalse,
-      );
-      expect(overTop.position.x, greaterThan(320));
-      expect(overTop.position.y, closeTo(pillar.top - 10, 1e-3));
+        expect(overTop.hitWall, isTrue);
+        expect(overTop.wallNormal.length, closeTo(1.0, 1e-4));
+        expect(_circleOverlapsRect(overTop.position, 10, pillar), isFalse);
+        expect(overTop.position.x, greaterThan(320));
+        expect(overTop.position.y, closeTo(pillar.top - 10, 1e-3));
 
-      // Approach slightly lower -> glides down along the left face without snagging.
-      final downSide = ArenaGeometry.resolveCircleMove(
-        from: Vector2(305, 194),
-        delta: Vector2(30, 20),
-        radius: 10,
-        bounds: bounds,
-      );
+        // Approach slightly lower -> glides down along the left face without snagging.
+        final downSide = ArenaGeometry.resolveCircleMove(
+          from: Vector2(305, 194),
+          delta: Vector2(30, 20),
+          radius: 10,
+          bounds: bounds,
+        );
 
-      expect(downSide.hitWall, isTrue);
-      expect(downSide.wallNormal.length, closeTo(1.0, 1e-4));
-      expect(
-        _circleOverlapsRect(downSide.position, 10, pillar),
-        isFalse,
-      );
-      expect(downSide.position.x, closeTo(pillar.left - 10, 1e-3));
-      expect(downSide.position.y, greaterThan(210.0));
-      expect(downSide.position.y, lessThanOrEqualTo(214.0));
-    });
+        expect(downSide.hitWall, isTrue);
+        expect(downSide.wallNormal.length, closeTo(1.0, 1e-4));
+        expect(_circleOverlapsRect(downSide.position, 10, pillar), isFalse);
+        expect(downSide.position.x, closeTo(pillar.left - 10, 1e-3));
+        expect(downSide.position.y, greaterThan(210.0));
+        expect(downSide.position.y, lessThanOrEqualTo(214.0));
+      },
+    );
 
     test('cannot tunnel through thin pillar during huge single-step dash', () {
       final thinWall = const Rect.fromLTWH(250, 120, 12, 200);
