@@ -1,0 +1,1739 @@
+{
+  "palette": {
+    "dobokWhite": "#F7F5EE",
+    "taegeukRed": "#CD2E3A",
+    "taegeukBlue": "#0047A0",
+    "inkBlack": "#141824",
+    "imperialGold": "#F2B705",
+    "dancheongJade": "#1E8A6E"
+  },
+  "version": 1,
+  "hero_sheet": {
+    "file": "hero_sheet.png",
+    "width": 256,
+    "height": 64,
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "cols": 8,
+    "rows": 2,
+    "frames": {
+      "idle": {
+        "col": 0,
+        "row": 0,
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "idle2": {
+        "col": 1,
+        "row": 0,
+        "x": 32,
+        "y": 0,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "run1": {
+        "col": 2,
+        "row": 0,
+        "x": 64,
+        "y": 0,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "run2": {
+        "col": 3,
+        "row": 0,
+        "x": 96,
+        "y": 0,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "run3": {
+        "col": 4,
+        "row": 0,
+        "x": 128,
+        "y": 0,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "run4": {
+        "col": 5,
+        "row": 0,
+        "x": 160,
+        "y": 0,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "dash": {
+        "col": 6,
+        "row": 0,
+        "x": 192,
+        "y": 0,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "hurt": {
+        "col": 7,
+        "row": 0,
+        "x": 224,
+        "y": 0,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "kick1": {
+        "col": 0,
+        "row": 1,
+        "x": 0,
+        "y": 32,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "kick2": {
+        "col": 1,
+        "row": 1,
+        "x": 32,
+        "y": 32,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "kick3": {
+        "col": 2,
+        "row": 1,
+        "x": 64,
+        "y": 32,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "dash_kick": {
+        "col": 3,
+        "row": 1,
+        "x": 96,
+        "y": 32,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "special": {
+        "col": 4,
+        "row": 1,
+        "x": 128,
+        "y": 32,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "special2": {
+        "col": 5,
+        "row": 1,
+        "x": 160,
+        "y": 32,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "ki": {
+        "col": 6,
+        "row": 1,
+        "x": 192,
+        "y": 32,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "fury": {
+        "col": 7,
+        "row": 1,
+        "x": 224,
+        "y": 32,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      }
+    },
+    "animations": {
+      "idle": [
+        "idle",
+        "idle2"
+      ],
+      "run": [
+        "run1",
+        "run2",
+        "run3",
+        "run4"
+      ],
+      "dash": [
+        "dash"
+      ],
+      "hurt": [
+        "hurt"
+      ],
+      "kick1": [
+        "kick1"
+      ],
+      "kick2": [
+        "kick2"
+      ],
+      "kick3": [
+        "kick3"
+      ],
+      "dash_kick": [
+        "dash_kick"
+      ],
+      "special": [
+        "special",
+        "special2"
+      ],
+      "ki": [
+        "ki"
+      ],
+      "fury": [
+        "fury"
+      ]
+    }
+  },
+  "hero_belt_overlay": {
+    "file": "hero_belt_overlay.png",
+    "width": 256,
+    "height": 64,
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "cols": 8,
+    "rows": 2,
+    "note": "Exact matching grayscale tint mask; render over hero_sheet with BlendMode.modulate using BeltRank color.",
+    "frames": {
+      "idle": {
+        "col": 0,
+        "row": 0,
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "idle2": {
+        "col": 1,
+        "row": 0,
+        "x": 32,
+        "y": 0,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "run1": {
+        "col": 2,
+        "row": 0,
+        "x": 64,
+        "y": 0,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "run2": {
+        "col": 3,
+        "row": 0,
+        "x": 96,
+        "y": 0,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "run3": {
+        "col": 4,
+        "row": 0,
+        "x": 128,
+        "y": 0,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "run4": {
+        "col": 5,
+        "row": 0,
+        "x": 160,
+        "y": 0,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "dash": {
+        "col": 6,
+        "row": 0,
+        "x": 192,
+        "y": 0,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "hurt": {
+        "col": 7,
+        "row": 0,
+        "x": 224,
+        "y": 0,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "kick1": {
+        "col": 0,
+        "row": 1,
+        "x": 0,
+        "y": 32,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "kick2": {
+        "col": 1,
+        "row": 1,
+        "x": 32,
+        "y": 32,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "kick3": {
+        "col": 2,
+        "row": 1,
+        "x": 64,
+        "y": 32,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "dash_kick": {
+        "col": 3,
+        "row": 1,
+        "x": 96,
+        "y": 32,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "special": {
+        "col": 4,
+        "row": 1,
+        "x": 128,
+        "y": 32,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "special2": {
+        "col": 5,
+        "row": 1,
+        "x": 160,
+        "y": 32,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "ki": {
+        "col": 6,
+        "row": 1,
+        "x": 192,
+        "y": 32,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      },
+      "fury": {
+        "col": 7,
+        "row": 1,
+        "x": 224,
+        "y": 32,
+        "w": 32,
+        "h": 32,
+        "anchor": [
+          16,
+          29
+        ]
+      }
+    }
+  },
+  "enemies_sheet": {
+    "file": "enemies_sheet.png",
+    "width": 384,
+    "height": 304,
+    "entities": {
+      "recruta": {
+        "frameWidth": 32,
+        "frameHeight": 32,
+        "frames": {
+          "idle": {
+            "col": 0,
+            "row": 0,
+            "x": 0,
+            "y": 0,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "run1": {
+            "col": 1,
+            "row": 0,
+            "x": 32,
+            "y": 0,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "run2": {
+            "col": 2,
+            "row": 0,
+            "x": 64,
+            "y": 0,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "windup": {
+            "col": 3,
+            "row": 0,
+            "x": 96,
+            "y": 0,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "attack": {
+            "col": 4,
+            "row": 0,
+            "x": 128,
+            "y": 0,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "hurt": {
+            "col": 5,
+            "row": 0,
+            "x": 160,
+            "y": 0,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "die": {
+            "col": 6,
+            "row": 0,
+            "x": 192,
+            "y": 0,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          }
+        }
+      },
+      "arqueiro": {
+        "frameWidth": 32,
+        "frameHeight": 32,
+        "frames": {
+          "idle": {
+            "col": 0,
+            "row": 1,
+            "x": 0,
+            "y": 32,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "run1": {
+            "col": 1,
+            "row": 1,
+            "x": 32,
+            "y": 32,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "run2": {
+            "col": 2,
+            "row": 1,
+            "x": 64,
+            "y": 32,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "aim": {
+            "col": 3,
+            "row": 1,
+            "x": 96,
+            "y": 32,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "shoot": {
+            "col": 4,
+            "row": 1,
+            "x": 128,
+            "y": 32,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "hurt": {
+            "col": 5,
+            "row": 1,
+            "x": 160,
+            "y": 32,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "die": {
+            "col": 6,
+            "row": 1,
+            "x": 192,
+            "y": 32,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          }
+        }
+      },
+      "monge": {
+        "frameWidth": 32,
+        "frameHeight": 32,
+        "frames": {
+          "idle": {
+            "col": 0,
+            "row": 2,
+            "x": 0,
+            "y": 64,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "run1": {
+            "col": 1,
+            "row": 2,
+            "x": 32,
+            "y": 64,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "run2": {
+            "col": 2,
+            "row": 2,
+            "x": 64,
+            "y": 64,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "guard": {
+            "col": 3,
+            "row": 2,
+            "x": 96,
+            "y": 64,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "attack": {
+            "col": 4,
+            "row": 2,
+            "x": 128,
+            "y": 64,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "hurt": {
+            "col": 5,
+            "row": 2,
+            "x": 160,
+            "y": 64,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "die": {
+            "col": 6,
+            "row": 2,
+            "x": 192,
+            "y": 64,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          }
+        }
+      },
+      "assassino": {
+        "frameWidth": 32,
+        "frameHeight": 32,
+        "frames": {
+          "idle": {
+            "col": 0,
+            "row": 3,
+            "x": 0,
+            "y": 96,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "run1": {
+            "col": 1,
+            "row": 3,
+            "x": 32,
+            "y": 96,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "run2": {
+            "col": 2,
+            "row": 3,
+            "x": 64,
+            "y": 96,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "blink": {
+            "col": 3,
+            "row": 3,
+            "x": 96,
+            "y": 96,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "attack": {
+            "col": 4,
+            "row": 3,
+            "x": 128,
+            "y": 96,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "hurt": {
+            "col": 5,
+            "row": 3,
+            "x": 160,
+            "y": 96,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "die": {
+            "col": 6,
+            "row": 3,
+            "x": 192,
+            "y": 96,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          }
+        }
+      },
+      "dummy": {
+        "frameWidth": 32,
+        "frameHeight": 32,
+        "frames": {
+          "idle": {
+            "col": 0,
+            "row": 4,
+            "x": 0,
+            "y": 128,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "hit_left": {
+            "col": 1,
+            "row": 4,
+            "x": 32,
+            "y": 128,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "hit_right": {
+            "col": 2,
+            "row": 4,
+            "x": 64,
+            "y": 128,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          },
+          "broken": {
+            "col": 3,
+            "row": 4,
+            "x": 96,
+            "y": 128,
+            "w": 32,
+            "h": 32,
+            "anchor": [
+              16,
+              29
+            ]
+          }
+        }
+      },
+      "guarda_real": {
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "frames": {
+          "idle": {
+            "col": 0,
+            "row": 0,
+            "x": 0,
+            "y": 160,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "run1": {
+            "col": 1,
+            "row": 0,
+            "x": 48,
+            "y": 160,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "run2": {
+            "col": 2,
+            "row": 0,
+            "x": 96,
+            "y": 160,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "windup": {
+            "col": 3,
+            "row": 0,
+            "x": 144,
+            "y": 160,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "charge": {
+            "col": 4,
+            "row": 0,
+            "x": 192,
+            "y": 160,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "sweep": {
+            "col": 5,
+            "row": 0,
+            "x": 240,
+            "y": 160,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "hurt": {
+            "col": 6,
+            "row": 0,
+            "x": 288,
+            "y": 160,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "die": {
+            "col": 7,
+            "row": 0,
+            "x": 336,
+            "y": 160,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          }
+        }
+      },
+      "baekho_p1": {
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "frames": {
+          "idle": {
+            "col": 0,
+            "row": 1,
+            "x": 0,
+            "y": 208,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "run1": {
+            "col": 1,
+            "row": 1,
+            "x": 48,
+            "y": 208,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "run2": {
+            "col": 2,
+            "row": 1,
+            "x": 96,
+            "y": 208,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "windup": {
+            "col": 3,
+            "row": 1,
+            "x": 144,
+            "y": 208,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "dash_kick": {
+            "col": 4,
+            "row": 1,
+            "x": 192,
+            "y": 208,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "slam": {
+            "col": 5,
+            "row": 1,
+            "x": 240,
+            "y": 208,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "wave": {
+            "col": 6,
+            "row": 1,
+            "x": 288,
+            "y": 208,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "hurt": {
+            "col": 7,
+            "row": 1,
+            "x": 336,
+            "y": 208,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          }
+        }
+      },
+      "baekho_p2": {
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "frames": {
+          "idle": {
+            "col": 0,
+            "row": 2,
+            "x": 0,
+            "y": 256,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "run1": {
+            "col": 1,
+            "row": 2,
+            "x": 48,
+            "y": 256,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "run2": {
+            "col": 2,
+            "row": 2,
+            "x": 96,
+            "y": 256,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "windup": {
+            "col": 3,
+            "row": 2,
+            "x": 144,
+            "y": 256,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "dash_kick": {
+            "col": 4,
+            "row": 2,
+            "x": 192,
+            "y": 256,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "slam": {
+            "col": 5,
+            "row": 2,
+            "x": 240,
+            "y": 256,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "cross_wave": {
+            "col": 6,
+            "row": 2,
+            "x": 288,
+            "y": 256,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          },
+          "die": {
+            "col": 7,
+            "row": 2,
+            "x": 336,
+            "y": 256,
+            "w": 48,
+            "h": 48,
+            "anchor": [
+              24,
+              43
+            ]
+          }
+        }
+      }
+    }
+  },
+  "tiles_and_props": {
+    "file": "tiles_and_props.png",
+    "width": 256,
+    "height": 256,
+    "tileSize": 16,
+    "regions": {
+      "dojang_wood_0": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "dojang_wood_1": {
+        "x": 16,
+        "y": 0,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "dojang_wood_2": {
+        "x": 32,
+        "y": 0,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "dojang_wood_3": {
+        "x": 48,
+        "y": 0,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "dojang_wall_0": {
+        "x": 64,
+        "y": 0,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "dojang_wall_1": {
+        "x": 80,
+        "y": 0,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "dojang_trim_0": {
+        "x": 96,
+        "y": 0,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "dojang_trim_1": {
+        "x": 112,
+        "y": 0,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "hanok_terracotta_0": {
+        "x": 0,
+        "y": 16,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "hanok_terracotta_1": {
+        "x": 16,
+        "y": 16,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "hanok_terracotta_2": {
+        "x": 32,
+        "y": 16,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "hanok_terracotta_3": {
+        "x": 48,
+        "y": 16,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "hanok_wall_0": {
+        "x": 64,
+        "y": 16,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "hanok_wall_1": {
+        "x": 80,
+        "y": 16,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "hanok_edge_0": {
+        "x": 96,
+        "y": 16,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "hanok_edge_1": {
+        "x": 112,
+        "y": 16,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "bamboo_moss_0": {
+        "x": 0,
+        "y": 32,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "bamboo_moss_1": {
+        "x": 16,
+        "y": 32,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "bamboo_moss_2": {
+        "x": 32,
+        "y": 32,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "bamboo_moss_3": {
+        "x": 48,
+        "y": 32,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "bamboo_wall_0": {
+        "x": 64,
+        "y": 32,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "bamboo_wall_1": {
+        "x": 80,
+        "y": 32,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "bamboo_dirt_0": {
+        "x": 96,
+        "y": 32,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "bamboo_dirt_1": {
+        "x": 112,
+        "y": 32,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "mountain_slate_0": {
+        "x": 0,
+        "y": 48,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "mountain_slate_1": {
+        "x": 16,
+        "y": 48,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "mountain_slate_2": {
+        "x": 32,
+        "y": 48,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "mountain_slate_3": {
+        "x": 48,
+        "y": 48,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "mountain_wall_0": {
+        "x": 64,
+        "y": 48,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "mountain_wall_1": {
+        "x": 80,
+        "y": 48,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "mountain_frost_0": {
+        "x": 96,
+        "y": 48,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "mountain_frost_1": {
+        "x": 112,
+        "y": 48,
+        "w": 16,
+        "h": 16,
+        "category": "tile"
+      },
+      "trigram_geon": {
+        "x": 128,
+        "y": 0,
+        "w": 16,
+        "h": 16,
+        "category": "crest"
+      },
+      "trigram_ri": {
+        "x": 144,
+        "y": 0,
+        "w": 16,
+        "h": 16,
+        "category": "crest"
+      },
+      "trigram_gam": {
+        "x": 160,
+        "y": 0,
+        "w": 16,
+        "h": 16,
+        "category": "crest"
+      },
+      "trigram_gon": {
+        "x": 176,
+        "y": 0,
+        "w": 16,
+        "h": 16,
+        "category": "crest"
+      },
+      "icon_won": {
+        "x": 192,
+        "y": 0,
+        "w": 16,
+        "h": 16,
+        "category": "icon"
+      },
+      "icon_insignia": {
+        "x": 208,
+        "y": 0,
+        "w": 16,
+        "h": 16,
+        "category": "icon"
+      },
+      "icon_ginseng": {
+        "x": 224,
+        "y": 0,
+        "w": 16,
+        "h": 16,
+        "category": "icon"
+      },
+      "icon_scroll": {
+        "x": 240,
+        "y": 0,
+        "w": 16,
+        "h": 16,
+        "category": "icon"
+      },
+      "proj_ki_0": {
+        "x": 128,
+        "y": 16,
+        "w": 16,
+        "h": 16,
+        "category": "projectile"
+      },
+      "proj_ki_1": {
+        "x": 144,
+        "y": 16,
+        "w": 16,
+        "h": 16,
+        "category": "projectile"
+      },
+      "proj_arrow": {
+        "x": 160,
+        "y": 16,
+        "w": 16,
+        "h": 16,
+        "category": "projectile"
+      },
+      "proj_wave_red": {
+        "x": 176,
+        "y": 16,
+        "w": 16,
+        "h": 16,
+        "category": "projectile"
+      },
+      "proj_wave_blue": {
+        "x": 192,
+        "y": 16,
+        "w": 16,
+        "h": 16,
+        "category": "projectile"
+      },
+      "proj_spikes_off": {
+        "x": 208,
+        "y": 16,
+        "w": 16,
+        "h": 16,
+        "category": "projectile"
+      },
+      "proj_spikes_on": {
+        "x": 224,
+        "y": 16,
+        "w": 16,
+        "h": 16,
+        "category": "projectile"
+      },
+      "proj_petal": {
+        "x": 240,
+        "y": 16,
+        "w": 16,
+        "h": 16,
+        "category": "projectile"
+      },
+      "dancheong_border_h0": {
+        "x": 128,
+        "y": 32,
+        "w": 32,
+        "h": 16,
+        "category": "prop"
+      },
+      "dancheong_border_h1": {
+        "x": 160,
+        "y": 32,
+        "w": 32,
+        "h": 16,
+        "category": "prop"
+      },
+      "hanok_roof_tile": {
+        "x": 192,
+        "y": 32,
+        "w": 32,
+        "h": 16,
+        "category": "prop"
+      },
+      "hanok_roof_corner": {
+        "x": 224,
+        "y": 32,
+        "w": 32,
+        "h": 16,
+        "category": "prop"
+      },
+      "taegeuk_medallion": {
+        "x": 0,
+        "y": 64,
+        "w": 64,
+        "h": 64,
+        "category": "prop"
+      },
+      "pillar_crimson": {
+        "x": 64,
+        "y": 64,
+        "w": 16,
+        "h": 48,
+        "category": "prop"
+      },
+      "lantern_red_0": {
+        "x": 80,
+        "y": 64,
+        "w": 16,
+        "h": 32,
+        "category": "prop"
+      },
+      "lantern_red_1": {
+        "x": 96,
+        "y": 64,
+        "w": 16,
+        "h": 32,
+        "category": "prop"
+      },
+      "lantern_blue_0": {
+        "x": 112,
+        "y": 64,
+        "w": 16,
+        "h": 32,
+        "category": "prop"
+      },
+      "lantern_blue_1": {
+        "x": 128,
+        "y": 64,
+        "w": 16,
+        "h": 32,
+        "category": "prop"
+      },
+      "brazier_0": {
+        "x": 144,
+        "y": 64,
+        "w": 16,
+        "h": 32,
+        "category": "prop"
+      },
+      "brazier_1": {
+        "x": 160,
+        "y": 64,
+        "w": 16,
+        "h": 32,
+        "category": "prop"
+      },
+      "jangseung_0": {
+        "x": 176,
+        "y": 64,
+        "w": 16,
+        "h": 32,
+        "category": "prop"
+      },
+      "jangseung_1": {
+        "x": 192,
+        "y": 64,
+        "w": 16,
+        "h": 32,
+        "category": "prop"
+      },
+      "bamboo_cluster_0": {
+        "x": 208,
+        "y": 64,
+        "w": 32,
+        "h": 48,
+        "category": "prop"
+      },
+      "bamboo_stalk": {
+        "x": 240,
+        "y": 64,
+        "w": 16,
+        "h": 48,
+        "category": "prop"
+      },
+      "korean_gate_closed": {
+        "x": 0,
+        "y": 128,
+        "w": 48,
+        "h": 48,
+        "category": "prop"
+      },
+      "korean_gate_open": {
+        "x": 48,
+        "y": 128,
+        "w": 48,
+        "h": 48,
+        "category": "prop"
+      },
+      "portal_taegeuk_0": {
+        "x": 96,
+        "y": 128,
+        "w": 48,
+        "h": 48,
+        "category": "prop"
+      },
+      "portal_taegeuk_1": {
+        "x": 144,
+        "y": 128,
+        "w": 48,
+        "h": 48,
+        "category": "prop"
+      },
+      "altar_belts": {
+        "x": 192,
+        "y": 128,
+        "w": 32,
+        "h": 32,
+        "category": "prop"
+      },
+      "belt_rack": {
+        "x": 224,
+        "y": 128,
+        "w": 32,
+        "h": 32,
+        "category": "prop"
+      },
+      "dancheong_eave_0": {
+        "x": 0,
+        "y": 192,
+        "w": 32,
+        "h": 32,
+        "category": "prop"
+      },
+      "dancheong_eave_1": {
+        "x": 32,
+        "y": 192,
+        "w": 32,
+        "h": 32,
+        "category": "prop"
+      },
+      "calligraphy_banner_red": {
+        "x": 64,
+        "y": 192,
+        "w": 16,
+        "h": 32,
+        "category": "prop"
+      },
+      "calligraphy_banner_blue": {
+        "x": 80,
+        "y": 192,
+        "w": 16,
+        "h": 32,
+        "category": "prop"
+      },
+      "tea_stall": {
+        "x": 96,
+        "y": 192,
+        "w": 48,
+        "h": 32,
+        "category": "prop"
+      },
+      "records_board": {
+        "x": 144,
+        "y": 192,
+        "w": 32,
+        "h": 32,
+        "category": "prop"
+      },
+      "shrine_stone": {
+        "x": 176,
+        "y": 192,
+        "w": 32,
+        "h": 32,
+        "category": "prop"
+      },
+      "bamboo_cluster_1": {
+        "x": 208,
+        "y": 192,
+        "w": 32,
+        "h": 48,
+        "category": "prop"
+      }
+    }
+  }
+}
