@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taegeuk_strike/game/components/hero_visual_composer.dart';
 import 'package:taegeuk_strike/models/belt_and_meta.dart';
