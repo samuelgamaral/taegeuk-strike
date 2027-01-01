@@ -4,18 +4,19 @@ import 'package:taegeuk_strike/models/belt_and_meta.dart';
 
 void main() {
   group('BeltRank thresholds and non-overlapping mastery passives', () {
-    test('maps total purchased Altar ranks 0/1/3/5/8/11 to the 6 Belts', () {
+    test('maps total unlocked Constellation nodes 0/5/20/50/120/250 to the 6 Belts', () {
       expect(BeltRank.fromTotalRanks(0), BeltRank.white);
-      expect(BeltRank.fromTotalRanks(1), BeltRank.yellow);
-      expect(BeltRank.fromTotalRanks(2), BeltRank.yellow);
-      expect(BeltRank.fromTotalRanks(3), BeltRank.green);
-      expect(BeltRank.fromTotalRanks(4), BeltRank.green);
-      expect(BeltRank.fromTotalRanks(5), BeltRank.blue);
-      expect(BeltRank.fromTotalRanks(7), BeltRank.blue);
-      expect(BeltRank.fromTotalRanks(8), BeltRank.red);
-      expect(BeltRank.fromTotalRanks(10), BeltRank.red);
-      expect(BeltRank.fromTotalRanks(11), BeltRank.black);
-      expect(BeltRank.fromTotalRanks(15), BeltRank.black);
+      expect(BeltRank.fromTotalRanks(4), BeltRank.white);
+      expect(BeltRank.fromTotalRanks(5), BeltRank.yellow);
+      expect(BeltRank.fromTotalRanks(19), BeltRank.yellow);
+      expect(BeltRank.fromTotalRanks(20), BeltRank.green);
+      expect(BeltRank.fromTotalRanks(49), BeltRank.green);
+      expect(BeltRank.fromTotalRanks(50), BeltRank.blue);
+      expect(BeltRank.fromTotalRanks(119), BeltRank.blue);
+      expect(BeltRank.fromTotalRanks(120), BeltRank.red);
+      expect(BeltRank.fromTotalRanks(249), BeltRank.red);
+      expect(BeltRank.fromTotalRanks(250), BeltRank.black);
+      expect(BeltRank.fromTotalRanks(999), BeltRank.black);
     });
 
     test(
@@ -30,7 +31,7 @@ void main() {
         expect(BeltRank.white.critChance, 0.0);
         expect(BeltRank.white.hasGoldenDashAura, isFalse);
 
-        expect(BeltRank.yellow.minTotalRanks, 1);
+        expect(BeltRank.yellow.minTotalRanks, 5);
         expect(BeltRank.yellow.displayName, 'Faixa Amarela');
         expect(BeltRank.yellow.beltColor, GameConstants.imperialGold);
         expect(BeltRank.yellow.moveSpeedBonus, 0.05);
@@ -39,7 +40,7 @@ void main() {
         expect(BeltRank.yellow.critChance, 0.0);
         expect(BeltRank.yellow.hasGoldenDashAura, isFalse);
 
-        expect(BeltRank.green.minTotalRanks, 3);
+        expect(BeltRank.green.minTotalRanks, 20);
         expect(BeltRank.green.displayName, 'Faixa Verde');
         expect(BeltRank.green.beltColor, GameConstants.dancheongJade);
         expect(BeltRank.green.moveSpeedBonus, 0.05);
@@ -48,7 +49,7 @@ void main() {
         expect(BeltRank.green.critChance, 0.0);
         expect(BeltRank.green.hasGoldenDashAura, isFalse);
 
-        expect(BeltRank.blue.minTotalRanks, 5);
+        expect(BeltRank.blue.minTotalRanks, 50);
         expect(BeltRank.blue.displayName, 'Faixa Azul');
         expect(BeltRank.blue.beltColor, GameConstants.royalBlue);
         expect(BeltRank.blue.moveSpeedBonus, 0.05);
@@ -57,7 +58,7 @@ void main() {
         expect(BeltRank.blue.critChance, 0.0);
         expect(BeltRank.blue.hasGoldenDashAura, isFalse);
 
-        expect(BeltRank.red.minTotalRanks, 8);
+        expect(BeltRank.red.minTotalRanks, 120);
         expect(BeltRank.red.displayName, 'Faixa Vermelha');
         expect(BeltRank.red.beltColor, GameConstants.taegeukCrimson);
         expect(BeltRank.red.moveSpeedBonus, 0.05);
@@ -66,7 +67,7 @@ void main() {
         expect(BeltRank.red.critChance, 0.10);
         expect(BeltRank.red.hasGoldenDashAura, isFalse);
 
-        expect(BeltRank.black.minTotalRanks, 11);
+        expect(BeltRank.black.minTotalRanks, 250);
         expect(BeltRank.black.displayName, 'Faixa Preta');
         expect(BeltRank.black.beltColor, GameConstants.inkBlack);
         expect(BeltRank.black.moveSpeedBonus, 0.05);
@@ -99,7 +100,7 @@ void main() {
     });
 
     test(
-      'enforces derived resource caps even if raw upgrade map is oversized',
+      'enforces legacy Altar shim caps while MetaProgress v2 tracks Constellation nodes',
       () {
         final initial = MetaProgress.initial();
         expect(initial.totalUpgradeRanks, 0);
@@ -112,6 +113,7 @@ void main() {
         expect(initial.revivesPerRun, 0);
 
         final maxed = MetaProgress(
+          unlockedNodeIds: {for (var i = 0; i <= 250; i++) i},
           upgrades: {
             AltarUpgradeId.passoDuplo: 9,
             AltarUpgradeId.vitalidade: 9,
@@ -120,14 +122,14 @@ void main() {
             AltarUpgradeId.espiritoIndomavel: 9,
           },
         );
-        expect(maxed.totalUpgradeRanks, 11);
+        expect(maxed.totalUnlockedNodes, 250);
         expect(maxed.beltRank, BeltRank.black);
-        expect(maxed.baseDashCharges, lessThanOrEqualTo(2));
+        expect(maxed.baseDashCharges, lessThanOrEqualTo(3));
         expect(maxed.bonusMaxHp, 45);
         expect(maxed.damageMultiplier, closeTo(1.3, 1e-9));
-        expect(maxed.maxKiCharges, lessThanOrEqualTo(3));
+        expect(maxed.maxKiCharges, lessThanOrEqualTo(5));
         expect(maxed.kiCooldownMultiplier, 0.8);
-        expect(maxed.revivesPerRun, lessThanOrEqualTo(2));
+        expect(maxed.revivesPerRun, lessThanOrEqualTo(3));
       },
     );
 
@@ -148,7 +150,7 @@ void main() {
       },
     );
 
-    test('buyUpgrade deducts insignias, blocks unaffordable/maxed, and promotes belt', () {
+    test('buyUpgrade deducts insignias and unlockNode promotes belt at v2 thresholds', () {
       final broke = MetaProgress.initial();
       expect(broke.canBuy(AltarUpgradeId.passoDuplo), isFalse);
       expect(broke.buyUpgrade(AltarUpgradeId.passoDuplo).totalUpgradeRanks, 0);
@@ -160,19 +162,17 @@ void main() {
       final afterFirst = rich.buyUpgrade(AltarUpgradeId.passoDuplo);
       expect(afterFirst.insignias, 100 - costPasso);
       expect(afterFirst.baseDashCharges, 2);
-      expect(afterFirst.beltRank, BeltRank.yellow);
       expect(afterFirst.canBuy(AltarUpgradeId.passoDuplo), isFalse);
+
+      final promoted = MetaProgress(
+        unlockedNodeIds: const {0, 1, 2, 3, 4, 5},
+      );
+      expect(promoted.beltRank, BeltRank.yellow);
     });
 
-    test('toJson / fromJson round-trips all fields accurately', () {
+    test('toJson / fromJson round-trips all v2 fields accurately', () {
       final original = MetaProgress(
-        upgrades: const {
-          AltarUpgradeId.passoDuplo: 1,
-          AltarUpgradeId.vitalidade: 2,
-          AltarUpgradeId.potenciaDoChute: 1,
-          AltarUpgradeId.fluxoDeKi: 1,
-          AltarUpgradeId.espiritoIndomavel: 0,
-        },
+        unlockedNodeIds: {for (var i = 0; i <= 50; i++) i},
         insignias: 42,
         totalRuns: 7,
         totalWins: 2,
@@ -184,7 +184,8 @@ void main() {
       );
 
       final decoded = MetaProgress.fromJson(original.toJson());
-      expect(decoded.upgrades, original.upgrades);
+      expect(decoded.schemaVersion, 2);
+      expect(decoded.unlockedNodeIds, original.unlockedNodeIds);
       expect(decoded.insignias, 42);
       expect(decoded.totalRuns, 7);
       expect(decoded.totalWins, 2);
