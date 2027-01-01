@@ -5,6 +5,7 @@ import 'package:flame/extensions.dart';
 import '../core/constants.dart';
 import '../models/belt_and_meta.dart';
 import '../models/boon.dart';
+import '../models/hero_build.dart';
 import 'arena_geometry.dart';
 
 /// Current locomotion or combat action state for the Taekwondo fighter.
@@ -56,6 +57,7 @@ class AttackSwingEvent {
     required this.origin,
     required this.direction,
     required this.range,
+    this.minRangeExclusive = 0.0,
     required this.arcRadians,
     required this.damageScale,
     required this.knockback,
@@ -68,6 +70,7 @@ class AttackSwingEvent {
   final Vector2 origin;
   final Vector2 direction;
   final double range;
+  final double minRangeExclusive;
   final double arcRadians;
   final double damageScale;
   final double knockback;
@@ -103,6 +106,7 @@ class DashGhost {
 class MovementStepResult {
   const MovementStepResult({
     this.attackSwing,
+    this.secondaryWindSwing,
     this.kiCast,
     this.triggeredFury = false,
     this.startedDash = false,
@@ -111,6 +115,7 @@ class MovementStepResult {
   });
 
   final AttackSwingEvent? attackSwing;
+  final AttackSwingEvent? secondaryWindSwing;
   final KiCastEvent? kiCast;
   final bool triggeredFury;
   final bool startedDash;
@@ -151,11 +156,16 @@ class MovementController {
     this.radius = defaultPlayerRadius,
     MetaProgress? meta,
     List<EquippedBoon> boons = const [],
+    HeroBuildStats? buildStats,
     double initialFury = 0.0,
   }) : _position = initialPosition?.clone() ?? Vector2.zero(),
        _facing = _normalizeOrDefault(initialFacing, Vector2(1.0, 0.0)),
        _meta = meta ?? MetaProgress.initial(),
        _boons = List.unmodifiable(boons),
+       _explicitBuildStats = buildStats,
+       _resolvedBuildStats = ConstellationStatsResolver.resolve(
+         meta ?? MetaProgress.initial(),
+       ),
        _furyGauge = initialFury.isFinite ? initialFury.clamp(0.0, 100.0) : 0.0 {
     _dashCharges = maxDashCharges;
     _kiCharges = maxKiCharges;
@@ -247,6 +257,8 @@ class MovementController {
   final double radius;
   MetaProgress _meta;
   List<EquippedBoon> _boons;
+  HeroBuildStats? _explicitBuildStats;
+  HeroBuildStats _resolvedBuildStats;
 
   Vector2 _position;
   Vector2 _velocity = Vector2.zero();
@@ -286,13 +298,42 @@ class MovementController {
 
   bool get _hasVentoCeleste => _boons.any((b) => b.id == BoonId.ventoCeleste);
 
+  HeroBuildStats get buildStats => _explicitBuildStats ?? _resolvedBuildStats;
+
+  // ConstellationStatsResolver already folds meta.beltRank.moveSpeedBonus in.
   double get moveSpeed =>
       GameConstants.playerMoveSpeed *
-      (1.0 + _meta.beltRank.moveSpeedBonus) *
+      buildStats.moveSpeedMultiplier *
       (_hasVentoCeleste ? 1.15 : 1.0);
 
+  double get dashRechargeDuration =>
+      GameConstants.dashRechargeTime * buildStats.dashCooldownMultiplier;
+
   double get kiRechargeDuration =>
-      GameConstants.kiRechargeTime * _meta.kiCooldownMultiplier;
+      GameConstants.kiRechargeTime * buildStats.kiCooldownMultiplier;
+
+  double _effectiveDuration(FighterAction action, _ActionSpec? spec) {
+    final base = spec?.duration ?? _kiCastDuration;
+    if (_isKickAction(action)) {
+      return base / buildStats.attackCadenceMultiplier;
+    }
+    return base;
+  }
+
+  double _effectiveDashCancelAt(FighterAction action, _ActionSpec? spec) {
+    final base = spec?.dashCancelAt ?? _kiCastDashCancelAt;
+    if (_isKickAction(action)) {
+      return base / buildStats.attackCadenceMultiplier;
+    }
+    return base;
+  }
+
+  double _effectiveLungeDuration(FighterAction action, _ActionSpec spec) {
+    if (_isKickAction(action)) {
+      return spec.lungeDuration / buildStats.attackCadenceMultiplier;
+    }
+    return spec.lungeDuration;
+  }
 
   Vector2 get position => _position.clone();
   Vector2 get velocity => _velocity.clone();
@@ -302,15 +343,16 @@ class MovementController {
   int get comboStep => _comboStep;
 
   int get dashCharges => _dashCharges;
-  int get maxDashCharges => (_meta.baseDashCharges + (_hasVentoCeleste ? 1 : 0))
-      .clamp(1, GameConstants.maxDashChargesCap);
+  int get maxDashCharges =>
+      (buildStats.baseDashCharges + (_hasVentoCeleste ? 1 : 0))
+          .clamp(1, GameConstants.maxDashChargesCap);
 
   double get dashRechargeProgress => _dashCharges >= maxDashCharges
       ? 0.0
-      : (_dashRechargeTimer / GameConstants.dashRechargeTime).clamp(0.0, 1.0);
+      : (_dashRechargeTimer / dashRechargeDuration).clamp(0.0, 1.0);
 
   int get kiCharges => _kiCharges;
-  int get maxKiCharges => _meta.maxKiCharges.clamp(
+  int get maxKiCharges => buildStats.maxKiCharges.clamp(
     GameConstants.kiBaseCharges,
     GameConstants.maxKiChargesCap,
   );
@@ -337,13 +379,23 @@ class MovementController {
 
   List<DashGhost> get ghosts => List.unmodifiable(_ghosts);
 
-  /// Updates permanent Altar/Belt modifiers and equipped Boons mid-run without
-  /// exceeding hard resource caps.
-  void applyLoadout({MetaProgress? meta, List<EquippedBoon>? boons}) {
+  /// Updates permanent Constellation/Belt modifiers and equipped Boons mid-run
+  /// without exceeding hard resource caps.
+  void applyLoadout({
+    MetaProgress? meta,
+    List<EquippedBoon>? boons,
+    HeroBuildStats? buildStats,
+  }) {
     final prevMaxDash = maxDashCharges;
     final prevMaxKi = maxKiCharges;
 
-    if (meta != null) _meta = meta;
+    if (meta != null) {
+      _meta = meta;
+      _resolvedBuildStats = ConstellationStatsResolver.resolve(_meta);
+    }
+    if (buildStats != null) {
+      _explicitBuildStats = buildStats;
+    }
     if (boons != null) _boons = List.unmodifiable(boons);
 
     final nextMaxDash = maxDashCharges;
@@ -366,11 +418,13 @@ class MovementController {
     if (_kiCharges >= nextMaxKi) _kiRechargeTimer = 0.0;
   }
 
-  /// Adds Fury scaled by the fighter's belt mastery bonus, clamped to `0..100`.
+  /// Adds Fury scaled by build mastery (already includes belt bonus), clamped `0..100`.
   void addFury(double amount) {
     if (!amount.isFinite || amount <= 0.0) return;
-    _furyGauge = (_furyGauge + amount * (1.0 + _meta.beltRank.furyGainBonus))
-        .clamp(0.0, _maxFury);
+    _furyGauge = (_furyGauge + amount * buildStats.furyGainMultiplier).clamp(
+      0.0,
+      _maxFury,
+    );
   }
 
   /// Freezes movement and action progression briefly for impact juice.
@@ -494,6 +548,7 @@ class MovementController {
 
     final effectiveStick = _applyDeadzone(input.stick);
     AttackSwingEvent? emittedSwing;
+    AttackSwingEvent? emittedSecondaryWindSwing;
     KiCastEvent? emittedKi;
     var triggeredFury = false;
     var startedDash = false;
@@ -501,6 +556,9 @@ class MovementController {
 
     void applyOutcome(_ActionOutcome outcome) {
       if (outcome.swing != null) emittedSwing = outcome.swing;
+      if (outcome.secondaryWindSwing != null) {
+        emittedSecondaryWindSwing = outcome.secondaryWindSwing;
+      }
       if (outcome.kiCast != null) emittedKi = outcome.kiCast;
       if (outcome.triggeredFury) triggeredFury = true;
       if (outcome.startedDash) startedDash = true;
@@ -525,6 +583,8 @@ class MovementController {
     );
 
     if (_action == FighterAction.dash) {
+      final dashDist =
+          GameConstants.dashDistance * buildStats.dashDistanceMultiplier;
       final prevTime = _actionTimer;
       final nextTime = prevTime + simDt;
       final u0 = (prevTime / GameConstants.dashDuration).clamp(0.0, 1.0);
@@ -532,7 +592,7 @@ class MovementController {
 
       final eased0 = _easeOutQuad(u0);
       final eased1 = _easeOutQuad(u1);
-      final stepDistance = GameConstants.dashDistance * (eased1 - eased0);
+      final stepDistance = dashDist * (eased1 - eased0);
       delta = _dashDir * stepDistance;
 
       final startPos = _position.clone();
@@ -547,10 +607,7 @@ class MovementController {
       _velocity = simDt > 0.0
           ? (_position - startPos) / simDt
           : _dashDir *
-                (GameConstants.dashDistance *
-                    2.0 *
-                    (1.0 - u1) /
-                    GameConstants.dashDuration);
+                (dashDist * 2.0 * (1.0 - u1) / GameConstants.dashDuration);
 
       // Emit exactly 4 evenly-spaced afterimages across the dash regardless of
       // frame rate by interpolating along the eased displacement fraction.
@@ -578,7 +635,7 @@ class MovementController {
             ? FighterAction.move
             : FighterAction.idle;
         _actionTimer = 0.0;
-        _dashIFrameGraceTimer = GameConstants.dashIFrameGrace;
+        _dashIFrameGraceTimer = buildStats.perfectDodgeGraceDuration;
         _dashKickWindowTimer = GameConstants.dashKickWindow;
 
         final postDashOutcome = _tryStartAction(
@@ -592,15 +649,16 @@ class MovementController {
       }
     } else if (_isAttackOrCast(_action)) {
       final spec = _specFor(_action);
-      final duration = spec?.duration ?? _kiCastDuration;
+      final duration = _effectiveDuration(_action, spec);
       final prevTime = _actionTimer;
       final nextTime = prevTime + simDt;
 
       if (spec != null &&
           spec.lungeDistance > 0.0 &&
           spec.lungeDuration > 0.0) {
-        final u0 = (prevTime / spec.lungeDuration).clamp(0.0, 1.0);
-        final u1 = (nextTime / spec.lungeDuration).clamp(0.0, 1.0);
+        final lungeDur = _effectiveLungeDuration(_action, spec);
+        final u0 = (prevTime / lungeDur).clamp(0.0, 1.0);
+        final u1 = (nextTime / lungeDur).clamp(0.0, 1.0);
         final stepDist =
             spec.lungeDistance * (_easeOutQuad(u1) - _easeOutQuad(u0));
         delta = _lungeDir * stepDist;
@@ -717,6 +775,7 @@ class MovementController {
 
     return MovementStepResult(
       attackSwing: emittedSwing,
+      secondaryWindSwing: emittedSecondaryWindSwing,
       kiCast: emittedKi,
       triggeredFury: triggeredFury,
       startedDash: startedDash,
@@ -759,7 +818,7 @@ class MovementController {
     BufferedAction.dash =>
       _dashCharges > 0 ||
           (maxDashCharges > 0 &&
-              (GameConstants.dashRechargeTime - _dashRechargeTimer) <=
+              (dashRechargeDuration - _dashRechargeTimer) <=
                   GameConstants.inputBufferDuration),
     BufferedAction.special =>
       _specialCooldown <= GameConstants.inputBufferDuration,
@@ -798,10 +857,11 @@ class MovementController {
     }
 
     if (_dashCharges < maxDashCharges) {
+      final dashRecharge = dashRechargeDuration;
       _dashRechargeTimer += simDt;
       while (_dashCharges < maxDashCharges &&
-          _dashRechargeTimer >= GameConstants.dashRechargeTime) {
-        _dashRechargeTimer -= GameConstants.dashRechargeTime;
+          _dashRechargeTimer >= dashRecharge) {
+        _dashRechargeTimer -= dashRecharge;
         _dashCharges++;
       }
       if (_dashCharges >= maxDashCharges) {
@@ -917,7 +977,7 @@ class MovementController {
     }
     final spec = _specFor(_action);
     if (spec == null) return false;
-    return _actionTimer >= spec.dashCancelAt;
+    return _actionTimer >= _effectiveDashCancelAt(_action, spec);
   }
 
   _ActionOutcome _startDash(Vector2 effectiveStick) {
@@ -951,15 +1011,56 @@ class MovementController {
     _comboResetTimer = 0.0;
 
     if (action == FighterAction.special) {
-      _specialCooldown = GameConstants.specialCooldown;
+      _specialCooldown =
+          GameConstants.specialCooldown * buildStats.specialCooldownMultiplier;
     }
 
     var damageScale = spec.damageScale;
     var isCounterEmpowered = false;
     if (_isKickAction(action) && _counterWindowTimer > 0.0) {
       isCounterEmpowered = true;
-      damageScale *= 1.0 + GameConstants.counterDamageBonus;
+      damageScale *=
+          1.0 +
+          GameConstants.counterDamageBonus +
+          buildStats.counterDamageBonusExtra;
       _counterWindowTimer = 0.0;
+    }
+
+    final range = action == FighterAction.special
+        ? spec.range * buildStats.specialRadiusMultiplier
+        : (_isKickAction(action)
+              ? spec.range *
+                    buildStats.meleeRangeMultiplier *
+                    (action == FighterAction.kick3
+                        ? buildStats.kick3RangeBonusMultiplier
+                        : 1.0)
+              : spec.range);
+    final arcRadians = spec.arcRadians >= 2.0 * pi - 1e-4
+        ? spec.arcRadians
+        : min(2.0 * pi, spec.arcRadians + buildStats.meleeArcBonusRadians);
+    final knockback =
+        (_isKickAction(action) || action == FighterAction.special)
+        ? spec.knockback * buildStats.knockbackMultiplier
+        : spec.knockback;
+    final breaksGuard =
+        spec.breaksGuard ||
+        (action == FighterAction.kick3 && buildStats.hasGuardBreakKick3);
+
+    AttackSwingEvent? secondaryWindSwing;
+    if (action == FighterAction.kick3 && buildStats.hasWindGustKick3) {
+      secondaryWindSwing = AttackSwingEvent(
+        action: FighterAction.kick3,
+        origin: _position.clone(),
+        direction: aimDir,
+        range: range + 14.0,
+        minRangeExclusive: range,
+        arcRadians: 60.0 * pi / 180.0,
+        damageScale: damageScale * 0.40,
+        knockback: knockback * 0.40,
+        breaksGuard: false,
+        isDashKick: false,
+        isCounterEmpowered: isCounterEmpowered,
+      );
     }
 
     return _ActionOutcome(
@@ -967,14 +1068,15 @@ class MovementController {
         action: action,
         origin: _position.clone(),
         direction: aimDir,
-        range: spec.range,
-        arcRadians: spec.arcRadians,
+        range: range,
+        arcRadians: arcRadians,
         damageScale: damageScale,
-        knockback: spec.knockback,
-        breaksGuard: spec.breaksGuard,
+        knockback: knockback,
+        breaksGuard: breaksGuard,
         isDashKick: isDashKick,
         isCounterEmpowered: isCounterEmpowered,
       ),
+      secondaryWindSwing: secondaryWindSwing,
     );
   }
 
@@ -1125,12 +1227,14 @@ class MovementController {
 class _ActionOutcome {
   const _ActionOutcome({
     this.swing,
+    this.secondaryWindSwing,
     this.kiCast,
     this.triggeredFury = false,
     this.startedDash = false,
   });
 
   final AttackSwingEvent? swing;
+  final AttackSwingEvent? secondaryWindSwing;
   final KiCastEvent? kiCast;
   final bool triggeredFury;
   final bool startedDash;
