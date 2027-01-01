@@ -139,6 +139,7 @@ abstract final class RoomDirector {
           type: enemyType,
           position: pos,
           hpScale: hpScale,
+          isElite: type == RoomType.elite,
           initialCooldown: 0.30 + rng.nextDouble() * 0.45,
         ),
       );
@@ -174,7 +175,7 @@ abstract final class RoomDirector {
     final hasBoons = state.boons.any((b) => b.level < BoonPoolService.maxLevel);
     final act = nextRoom <= 3 ? 1 : (nextRoom <= 6 ? 2 : 3);
     final wonReward = 55 + act * 15;
-    final insigniaReward = 8 + act * 4;
+    final insigniaReward = 10 + act * 10;
 
     if (currentRoomIndex == 4) {
       final altOptions = <DoorRewardType>[
@@ -288,7 +289,7 @@ abstract final class RoomDirector {
         kind: ShopItemKind.insignia,
         title: 'Insígnia de Faixa',
         description:
-            'Concede +${roomIndex >= 7 ? 18 : 12} Insígnias permanentes.',
+            'Concede +${roomIndex >= 7 ? 40 : 25} Insígnias permanentes.',
         priceWon: 70 + actBonus,
       ),
     ];

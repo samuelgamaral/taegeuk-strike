@@ -481,7 +481,7 @@ class RecordsModal extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Graduação Atual: ${meta.beltRank.displayName} (${meta.totalUpgradeRanks} níveis no Altar)',
+                    'Graduação Atual: ${meta.beltRank.displayName} (${meta.totalUnlockedNodes}/1000 nós na Constelação)',
                     style: const TextStyle(
                       color: GameConstants.dobokWhite,
                       fontSize: 11.5,

@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:taegeuk_strike/core/constants.dart';
 import 'package:taegeuk_strike/models/belt_and_meta.dart';
 import 'package:taegeuk_strike/models/boon.dart';
+import 'package:taegeuk_strike/models/constellation_catalog.dart';
+import 'package:taegeuk_strike/models/constellation_tree.dart';
+import 'package:taegeuk_strike/models/hero_build.dart';
 import 'package:taegeuk_strike/simulation/arena_geometry.dart';
 import 'package:taegeuk_strike/simulation/movement_controller.dart';
 
@@ -16,21 +19,17 @@ ArenaBounds _openArena() {
   );
 }
 
-MetaProgress _metaWith({
-  int passoDuplo = 0,
-  int fluxoDeKi = 0,
-  int vitalidade = 0,
-  int potenciaDoChute = 0,
-  int espiritoIndomavel = 0,
-}) {
+MetaProgress _metaWithBeltNodes(int nodeCount) {
   return MetaProgress(
-    upgrades: {
-      AltarUpgradeId.passoDuplo: passoDuplo,
-      AltarUpgradeId.fluxoDeKi: fluxoDeKi,
-      AltarUpgradeId.vitalidade: vitalidade,
-      AltarUpgradeId.potenciaDoChute: potenciaDoChute,
-      AltarUpgradeId.espiritoIndomavel: espiritoIndomavel,
-    },
+    unlockedNodeIds: {for (var i = 0; i <= nodeCount; i++) i},
+  );
+}
+
+MetaProgress _metaWithClass(HeroClassId classId) {
+  final nodeId = ConstellationTree.instance.classNodeId(classId);
+  return MetaProgress(
+    unlockedNodeIds: {0, ?nodeId},
+    loadout: HeroLoadout(activeClassId: classId),
   );
 }
 
@@ -66,24 +65,26 @@ void main() {
       base.update(0.03, MovementInput.idle(), arena);
       expect(base.velocity.length, closeTo(0.0, 1e-6));
 
-      // Yellow Belt (+5%) + Vento Celeste (+15%) speed modifiers.
+      // Yellow Belt (5 nodes -> +5%) + Vento Celeste (+15%) speed modifiers.
+      final yellowMeta = _metaWithBeltNodes(5);
       final boosted = MovementController(
         initialPosition: Vector2(360, 230),
-        meta: _metaWith(passoDuplo: 1), // 1 total rank -> Yellow Belt
+        meta: yellowMeta,
         boons: const [
           EquippedBoon(id: BoonId.ventoCeleste, rarity: BoonRarity.common),
         ],
       );
+      final expectedSpeed =
+          GameConstants.playerMoveSpeed *
+          ConstellationStatsResolver.resolve(yellowMeta).moveSpeedMultiplier *
+          1.15;
       for (var i = 0; i < 4; i++) {
         boosted.update(0.02, MovementInput(stick: Vector2(1.0, 0.0)), arena);
       }
+      expect(boosted.velocity.x, closeTo(expectedSpeed, 0.5));
       expect(
         boosted.velocity.x,
         greaterThan(GameConstants.playerMoveSpeed * 1.19),
-      );
-      expect(
-        boosted.velocity.x,
-        closeTo(GameConstants.playerMoveSpeed * 1.05 * 1.15, 0.5),
       );
     });
 
@@ -157,17 +158,19 @@ void main() {
   });
 
   group('MovementController - Dash, Dash-Cancel, Dash-Kick & Ghosts', () {
-    test('multi-charge dash scales 1 -> 2 -> 3 and caps at 3', () {
+    test('multi-charge dash scales 1 -> 2 -> 3 -> 4 and caps at 4', () {
       final c1 = MovementController();
       expect(c1.maxDashCharges, 1);
       expect(c1.dashCharges, 1);
 
-      final c2 = MovementController(meta: _metaWith(passoDuplo: 1));
+      final c2 = MovementController(
+        buildStats: const HeroBuildStats(baseDashCharges: 2),
+      );
       expect(c2.maxDashCharges, 2);
       expect(c2.dashCharges, 2);
 
       final c3 = MovementController(
-        meta: _metaWith(passoDuplo: 1),
+        buildStats: const HeroBuildStats(baseDashCharges: 2),
         boons: const [
           EquippedBoon(id: BoonId.ventoCeleste, rarity: BoonRarity.common),
         ],
@@ -175,9 +178,9 @@ void main() {
       expect(c3.maxDashCharges, 3);
       expect(c3.dashCharges, 3);
 
-      // Duplicate Vento Celeste entries still cap at 3.
+      // Cap at GameConstants.maxDashChargesCap (4) even with base 3 + duplicate Vento Celeste.
       final cCapped = MovementController(
-        meta: _metaWith(passoDuplo: 1),
+        buildStats: const HeroBuildStats(baseDashCharges: 3),
         boons: const [
           EquippedBoon(id: BoonId.ventoCeleste, rarity: BoonRarity.epic),
           EquippedBoon(id: BoonId.ventoCeleste, rarity: BoonRarity.rare),
@@ -191,13 +194,8 @@ void main() {
       final arena = _openArena();
       final controller = MovementController(
         initialPosition: Vector2(200, 230),
-        meta: _metaWith(
-          passoDuplo: 1,
-          fluxoDeKi: 2,
-          vitalidade: 3,
-          potenciaDoChute: 3,
-          espiritoIndomavel: 2,
-        ), // 11 total ranks -> Black Belt (golden dash aura)
+        meta: _metaWithBeltNodes(250), // Black Belt (golden dash aura)
+        buildStats: const HeroBuildStats(baseDashCharges: 2),
       );
 
       final start = controller.update(
@@ -253,7 +251,7 @@ void main() {
       ]) {
         final controller = MovementController(
           initialPosition: Vector2(360, 230),
-          meta: _metaWith(passoDuplo: 1),
+          buildStats: const HeroBuildStats(baseDashCharges: 2),
         );
 
         void stepIdle(double total) {
@@ -607,10 +605,18 @@ void main() {
 
     test('perfect dodge triggers slow-mo, fury (+Blue Belt bonus), debounce, and 1.2s counter buff', () {
       final arena = _openArena();
-      // 5 upgrade ranks -> Blue Belt (+10% fury gain bonus).
+      // 50 unlocked nodes -> Blue Belt (+10% fury gain bonus).
+      final blueMeta = _metaWithBeltNodes(50);
+      final blueStats = ConstellationStatsResolver.resolve(blueMeta);
+      final expectedFury =
+          GameConstants.perfectDodgeFuryGain * blueStats.furyGainMultiplier;
+      final expectedCounterScale =
+          1.0 +
+          GameConstants.counterDamageBonus +
+          blueStats.counterDamageBonusExtra;
       final controller = MovementController(
         initialPosition: Vector2(200, 230),
-        meta: _metaWith(passoDuplo: 1, vitalidade: 3, fluxoDeKi: 1),
+        meta: blueMeta,
       );
 
       // Outside i-frames -> does nothing.
@@ -628,12 +634,12 @@ void main() {
       expect(controller.checkPerfectDodge(threat, 12), isTrue);
       expect(controller.slowMoTimer, closeTo(0.08, 1e-6));
       expect(controller.effectiveTimeScale, closeTo(0.25, 1e-6));
-      expect(controller.furyGauge, closeTo(22.0, 1e-5));
+      expect(controller.furyGauge, closeTo(expectedFury, 1e-4));
       expect(controller.isPerfectDodgeCounterReady, isTrue);
 
       // Debounced per dash: second overlap in same dash does not trigger again.
       expect(controller.checkPerfectDodge(threat, 12), isFalse);
-      expect(controller.furyGauge, closeTo(22.0, 1e-5));
+      expect(controller.furyGauge, closeTo(expectedFury, 1e-4));
 
       // Advance past dash so next kick is regular kick1 with counter buff active.
       for (var i = 0; i < 10; i++) {
@@ -649,7 +655,10 @@ void main() {
         arena,
       );
       expect(counterKick.attackSwing!.isCounterEmpowered, isTrue);
-      expect(counterKick.attackSwing!.damageScale, closeTo(1.5, 1e-4));
+      expect(
+        counterKick.attackSwing!.damageScale,
+        closeTo(expectedCounterScale, 1e-4),
+      );
       expect(controller.isPerfectDodgeCounterReady, isFalse);
     });
 
@@ -657,7 +666,10 @@ void main() {
       final arena = _openArena();
       final controller = MovementController(
         initialPosition: Vector2(360, 230),
-        meta: _metaWith(fluxoDeKi: 2), // 3 Ki charges, 0.8x recharge
+        buildStats: const HeroBuildStats(
+          maxKiCharges: 3,
+          kiCooldownMultiplier: 0.8,
+        ),
       );
 
       // 3-hit combo progression: kick1 -> kick2 -> kick3.
@@ -724,7 +736,7 @@ void main() {
       );
       expect(spBlocked.attackSwing, isNull);
 
-      // Kihap Ki (3 charges with Fluxo de Ki II, 2.8 * 0.8 = 2.24s recharge).
+      // Kihap Ki (3 charges, 2.8 * 0.8 = 2.24s recharge).
       expect(controller.maxKiCharges, 3);
       expect(controller.kiCharges, 3);
       final ki = controller.update(
@@ -736,7 +748,7 @@ void main() {
       expect(ki.kiCast!.direction.y, closeTo(1.0, 1e-4));
       expect(controller.kiCharges, 2);
 
-      // Wait ~2.3s to verify Fluxo de Ki II recharge restored the charge.
+      // Wait ~2.3s to verify recharge restored the charge.
       for (var i = 0; i < 47; i++) {
         controller.update(0.05, MovementInput.idle(), arena);
       }
@@ -763,6 +775,196 @@ void main() {
       expect(fury.attackSwing!.breaksGuard, isTrue);
       expect(controller.isInvulnerable, isTrue);
       expect(controller.furyGauge, closeTo(0.0, 1e-6));
+    });
+  });
+
+  group('MovementController v2.0 - 8 classes & exact passive contracts', () {
+    test('mestreTaegeuk: +15% cadence, +25% counter bonus, kick3 +15% range', () {
+      final arena = _openArena();
+      final c = MovementController(
+        initialPosition: Vector2(200, 230),
+        meta: _metaWithClass(HeroClassId.mestreTaegeuk),
+      );
+
+      // Faster kick1 duration: 0.20 / 1.15 ~= 0.1739s -> finishes by 0.18s.
+      c.update(0.01, MovementInput(stick: Vector2(1, 0), kickPressed: true), arena);
+      for (var i = 0; i < 17; i++) {
+        c.update(0.01, MovementInput.idle(), arena);
+      }
+      expect(c.action, FighterAction.idle);
+
+      // Kick3 +15% range (48 * 1.15 = 55.2).
+      final c2 = MovementController(
+        initialPosition: Vector2(200, 230),
+        meta: _metaWithClass(HeroClassId.mestreTaegeuk),
+      );
+      c2.update(0.01, MovementInput(stick: Vector2(1, 0), kickPressed: true), arena);
+      for (var i = 0; i < 20; i++) {
+        c2.update(0.01, MovementInput.idle(), arena);
+      }
+      c2.update(0.01, MovementInput(stick: Vector2(1, 0), kickPressed: true), arena);
+      for (var i = 0; i < 25; i++) {
+        c2.update(0.01, MovementInput.idle(), arena);
+      }
+      final k3 = c2.update(
+        0.01,
+        MovementInput(stick: Vector2(1, 0), kickPressed: true),
+        arena,
+      );
+      expect(k3.attackSwing!.action, FighterAction.kick3);
+      expect(k3.attackSwing!.range, closeTo(48.0 * 1.15, 0.01));
+
+      // Counter bonus +25% extra -> 1.0 + 0.50 + 0.25 = 1.75x on kick1.
+      final c3 = MovementController(
+        initialPosition: Vector2(200, 230),
+        meta: _metaWithClass(HeroClassId.mestreTaegeuk),
+      );
+      c3.update(0.01, MovementInput(stick: Vector2(1, 0), dashPressed: true), arena);
+      expect(c3.checkPerfectDodge(c3.position + Vector2(4, 0), 12), isTrue);
+      for (var i = 0; i < 10; i++) {
+        c3.update(0.04, MovementInput.idle(), arena);
+      }
+      final counter = c3.update(0.01, MovementInput(kickPressed: true), arena);
+      expect(counter.attackSwing!.isCounterEmpowered, isTrue);
+      expect(counter.attackSwing!.damageScale, closeTo(1.75, 1e-4));
+    });
+
+    test('lutadorTrovao: +1 dash charge and +15% dash distance', () {
+      final arena = _openArena();
+      final c = MovementController(
+        initialPosition: Vector2(200, 230),
+        meta: _metaWithClass(HeroClassId.lutadorTrovao),
+      );
+      expect(c.maxDashCharges, 2);
+      c.update(0.01, MovementInput(stick: Vector2(1, 0), dashPressed: true), arena);
+      for (var i = 0; i < 14; i++) {
+        c.update(0.01, MovementInput(stick: Vector2(1, 0)), arena);
+      }
+      expect(c.position.x - 200.0, closeTo(GameConstants.dashDistance * 1.15, 0.6));
+    });
+
+    test('laminaHwarang: +28% range, +25 deg arc, -8% cadence', () {
+      final arena = _openArena();
+      final c = MovementController(
+        initialPosition: Vector2(200, 230),
+        meta: _metaWithClass(HeroClassId.laminaHwarang),
+      );
+      final k1 = c.update(0.01, MovementInput(stick: Vector2(1, 0), kickPressed: true), arena);
+      expect(k1.attackSwing!.range, closeTo(40.0 * 1.28, 0.01));
+      expect(k1.attackSwing!.arcRadians, closeTo((85.0 + 25.0) * pi / 180.0, 0.01));
+
+      // Slower kick1 duration: 0.20 / 0.92 ~= 0.2174s -> still active at 0.20s.
+      for (var i = 0; i < 20; i++) {
+        c.update(0.01, MovementInput.idle(), arena);
+      }
+      expect(c.action, FighterAction.kick1);
+    });
+
+    test('dancarinoVento: Special +30% range/-20% CD and kick3 secondaryWindSwing', () {
+      final arena = _openArena();
+      final c = MovementController(
+        initialPosition: Vector2(200, 230),
+        meta: _metaWithClass(HeroClassId.dancarinoVento),
+      );
+
+      final sp = c.update(0.01, MovementInput(specialPressed: true), arena);
+      expect(sp.attackSwing!.range, closeTo(56.0 * 1.30, 0.01));
+      expect(c.specialCooldown, closeTo(GameConstants.specialCooldown * 0.80, 0.02));
+
+      // Wait for special cooldown and reach kick3.
+      for (var i = 0; i < 40; i++) {
+        c.update(0.05, MovementInput.idle(), arena);
+      }
+      final k1 = c.update(0.01, MovementInput(stick: Vector2(1, 0), kickPressed: true), arena);
+      expect(k1.secondaryWindSwing, isNull);
+      for (var i = 0; i < 20; i++) {
+        c.update(0.01, MovementInput.idle(), arena);
+      }
+      final k2 = c.update(0.01, MovementInput(stick: Vector2(1, 0), kickPressed: true), arena);
+      expect(k2.secondaryWindSwing, isNull);
+      for (var i = 0; i < 24; i++) {
+        c.update(0.01, MovementInput.idle(), arena);
+      }
+      final k3 = c.update(0.01, MovementInput(stick: Vector2(1, 0), kickPressed: true), arena);
+      expect(k3.attackSwing!.action, FighterAction.kick3);
+      expect(k3.secondaryWindSwing, isNotNull);
+      final wind = k3.secondaryWindSwing!;
+      expect(wind.minRangeExclusive, closeTo(k3.attackSwing!.range, 1e-4));
+      expect(wind.range, closeTo(k3.attackSwing!.range + 14.0, 1e-4));
+      expect(wind.arcRadians, closeTo(60.0 * pi / 180.0, 1e-4));
+      expect(wind.damageScale, closeTo(k3.attackSwing!.damageScale * 0.40, 1e-4));
+    });
+
+    test('invocadorKi: +1 Ki charge and -20% Ki recharge', () {
+      final c = MovementController(
+        initialPosition: Vector2(200, 230),
+        meta: _metaWithClass(HeroClassId.invocadorKi),
+      );
+      expect(c.maxKiCharges, 3);
+      expect(c.kiRechargeDuration, closeTo(GameConstants.kiRechargeTime * 0.80, 1e-4));
+    });
+
+    test('sombraAdagas: +12% speed, +20% cadence, -10% range, 0.2375s Perfect Dodge window', () {
+      final arena = _openArena();
+      final c = MovementController(
+        initialPosition: Vector2(200, 230),
+        meta: _metaWithClass(HeroClassId.sombraAdagas),
+      );
+      expect(c.moveSpeed, closeTo(GameConstants.playerMoveSpeed * 1.12, 0.2));
+
+      final k1 = c.update(0.01, MovementInput(stick: Vector2(1, 0), kickPressed: true), arena);
+      expect(k1.attackSwing!.range, closeTo(40.0 * 0.90, 0.01));
+      // Duration 0.20 / 1.20 ~= 0.1667s -> finished by 0.17s.
+      for (var i = 0; i < 17; i++) {
+        c.update(0.01, MovementInput.idle(), arena);
+      }
+      expect(c.action, FighterAction.idle);
+
+      // Dash 0.15s + grace 0.0875s = 0.2375s total Perfect Dodge window.
+      c.update(0.01, MovementInput(stick: Vector2(1, 0), dashPressed: true), arena);
+      for (var i = 0; i < 14; i++) {
+        c.update(0.01, MovementInput(stick: Vector2(1, 0)), arena);
+      }
+      expect(c.action, isNot(FighterAction.dash));
+      // 0.07s post-dash -> still in grace i-frames (0.0875s grace).
+      for (var i = 0; i < 7; i++) {
+        c.update(0.01, MovementInput.idle(), arena);
+      }
+      expect(c.isInvulnerable, isTrue);
+      // 0.095s post-dash -> expired.
+      c.update(0.025, MovementInput.idle(), arena);
+      expect(c.isInvulnerable, isFalse);
+    });
+
+    test('mongeBastao: +32% range and +35% knockback', () {
+      final arena = _openArena();
+      final c = MovementController(
+        initialPosition: Vector2(200, 230),
+        meta: _metaWithClass(HeroClassId.mongeBastao),
+      );
+      final k1 = c.update(0.01, MovementInput(stick: Vector2(1, 0), kickPressed: true), arena);
+      expect(k1.attackSwing!.range, closeTo(40.0 * 1.32, 0.01));
+      expect(k1.attackSwing!.knockback, closeTo(115.0 * 1.35, 0.01));
+    });
+
+    test('guardiaoFerro: kick3 breaksGuard == true', () {
+      final arena = _openArena();
+      final c = MovementController(
+        initialPosition: Vector2(200, 230),
+        meta: _metaWithClass(HeroClassId.guardiaoFerro),
+      );
+      final k1 = c.update(0.01, MovementInput(stick: Vector2(1, 0), kickPressed: true), arena);
+      expect(k1.attackSwing!.breaksGuard, isFalse);
+      for (var i = 0; i < 20; i++) {
+        c.update(0.01, MovementInput.idle(), arena);
+      }
+      c.update(0.01, MovementInput(stick: Vector2(1, 0), kickPressed: true), arena);
+      for (var i = 0; i < 24; i++) {
+        c.update(0.01, MovementInput.idle(), arena);
+      }
+      final k3 = c.update(0.01, MovementInput(stick: Vector2(1, 0), kickPressed: true), arena);
+      expect(k3.attackSwing!.action, FighterAction.kick3);
+      expect(k3.attackSwing!.breaksGuard, isTrue);
     });
   });
 }

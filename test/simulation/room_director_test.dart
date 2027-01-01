@@ -141,6 +141,37 @@ void main() {
     });
 
     test(
+      'Room 6 elite wave marks all 5 enemies isElite == true while Room 3 keeps miniBoss',
+      () {
+        final rng = Random(21);
+        final bambooArena = ArenaLayouts.forBiome(Biome.bambooForest);
+        final eliteWave = RoomDirector.spawnEnemiesForRoom(
+          6,
+          RoomType.elite,
+          bambooArena,
+          rng,
+        );
+        expect(eliteWave, hasLength(5));
+        expect(eliteWave.every((e) => e.isElite), isTrue);
+        expect(eliteWave.every((e) => !e.isBoss), isTrue);
+
+        final hanokArena = ArenaLayouts.forBiome(
+          Biome.hanokCourtyard,
+          isBossRoom: true,
+        );
+        final miniWave = RoomDirector.spawnEnemiesForRoom(
+          3,
+          RoomType.miniBoss,
+          hanokArena,
+          rng,
+        );
+        expect(miniWave, hasLength(1));
+        expect(miniWave.single.type, EnemyType.guardaRealLanca);
+        expect(miniWave.single.isBoss, isTrue);
+      },
+    );
+
+    test(
       'alternate Room 5 combat room spawns enemies and Dojang spawns dummy',
       () {
         final rng = Random(11);
@@ -201,6 +232,28 @@ void main() {
       }
     });
 
+    test('insignia door rewards scale +20 (Act 1), +30 (Act 2), +40 (Act 3)', () {
+      int? findInsigniaReward(int currentRoom) {
+        for (var seed = 0; seed < 50; seed++) {
+          final doors = RoomDirector.generateNextDoors(
+            currentRoom,
+            _runStateAt(currentRoom),
+            Random(seed),
+          );
+          for (final d in doors) {
+            if (d.rewardType == DoorRewardType.insignias) {
+              return d.bonusAmount;
+            }
+          }
+        }
+        return null;
+      }
+
+      expect(findInsigniaReward(1), 20); // nextRoom 2 -> Act 1
+      expect(findInsigniaReward(3), 30); // nextRoom 4 -> Act 2
+      expect(findInsigniaReward(6), 40); // nextRoom 7 -> Act 3
+    });
+
     test('Room 8 offers exactly 1 Final Boss gate leading to Room 9', () {
       final rng = Random(5);
       final doors = RoomDirector.generateNextDoors(8, _runStateAt(8), rng);
@@ -235,6 +288,12 @@ void main() {
           expect(item.trigram, isNotNull);
         }
       }
+      final insignia5 = stock.singleWhere((s) => s.kind == ShopItemKind.insignia);
+      expect(insignia5.description, contains('+25'));
+
+      final stock8 = RoomDirector.generateShopStock(8, Random(17));
+      final insignia8 = stock8.singleWhere((s) => s.kind == ShopItemKind.insignia);
+      expect(insignia8.description, contains('+40'));
     });
   });
 

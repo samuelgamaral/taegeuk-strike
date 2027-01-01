@@ -232,6 +232,7 @@ class EnemyInstance extends CombatTarget {
     this.patternIndex = 0,
     this.attackFired = false,
     this.isSummon = false,
+    this.isElite = false,
     this.activePattern = EnemyAttackPattern.lunge,
     Vector2? attackOrigin,
     Vector2? attackTarget,
@@ -251,6 +252,7 @@ class EnemyInstance extends CombatTarget {
     double hpScale = 1.0,
     int? maxHpOverride,
     bool isSummon = false,
+    bool isElite = false,
     double initialCooldown = 0.25,
   }) {
     final scaledHp =
@@ -268,6 +270,7 @@ class EnemyInstance extends CombatTarget {
       aiState: type.isDummyType ? EnemyAIState.idle : EnemyAIState.chase,
       attackCooldown: type.isDummyType ? 1.8 : initialCooldown,
       isSummon: isSummon,
+      isElite: isElite,
       activePattern: _defaultPatternFor(type),
     );
   }
@@ -284,6 +287,7 @@ class EnemyInstance extends CombatTarget {
   int patternIndex;
   bool attackFired;
   bool isSummon;
+  final bool isElite;
   EnemyAttackPattern activePattern;
   Vector2 attackOrigin;
   Vector2 attackTarget;

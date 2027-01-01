@@ -17,10 +17,7 @@ void main() {
       expect(storage.loadMeta().totalUpgradeRanks, 0);
 
       final meta = MetaProgress(
-        upgrades: const {
-          AltarUpgradeId.passoDuplo: 1,
-          AltarUpgradeId.vitalidade: 3,
-        },
+        unlockedNodeIds: {for (var i = 0; i <= 20; i++) i},
         insignias: 55,
         totalRuns: 4,
         totalWins: 1,
@@ -33,7 +30,8 @@ void main() {
       await storage.saveMeta(meta);
 
       final loaded = storage.loadMeta();
-      expect(loaded.upgrades, meta.upgrades);
+      expect(loaded.schemaVersion, 2);
+      expect(loaded.unlockedNodeIds, meta.unlockedNodeIds);
       expect(loaded.insignias, 55);
       expect(loaded.totalRuns, 4);
       expect(loaded.totalWins, 1);
@@ -211,5 +209,67 @@ void main() {
         expect(recoveredMeta.beltRank, BeltRank.white);
       },
     );
+
+    test('migrates v1 MetaProgress JSON losslessly to v2 with full Insignia refund', () async {
+      final legacyV1 = {
+        'upgrades': {
+          'passoDuplo': 1, // 25
+          'vitalidade': 2, // 20 + 45 = 65
+          'potenciaDoChute': 1, // 25
+        },
+        'insignias': 12,
+        'totalRuns': 7,
+        'totalWins': 1,
+        'bestRoom': 9,
+        'bestClearSeconds': 420.5,
+        'sfxEnabled': false,
+        'musicEnabled': true,
+        'hapticsEnabled': false,
+      };
+      SharedPreferences.setMockInitialValues({
+        StorageService.metaKey: jsonEncode(legacyV1),
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final storage = StorageService(prefs);
+
+      final migrated = storage.loadMeta();
+      expect(migrated.schemaVersion, 2);
+      expect(migrated.insignias, 127); // 12 + 25 + 65 + 25
+      expect(migrated.unlockedNodeIds, {0});
+      expect(migrated.beltRank, BeltRank.white);
+      expect(migrated.totalRuns, 7);
+      expect(migrated.totalWins, 1);
+      expect(migrated.bestRoom, 9);
+      expect(migrated.bestClearSeconds, 420.5);
+      expect(migrated.sfxEnabled, isFalse);
+      expect(migrated.musicEnabled, isTrue);
+      expect(migrated.hapticsEnabled, isFalse);
+    });
+
+    test('RunState.ginsengBonusHp defaults to 0 on v1 saves and round-trips in v2', () {
+      final legacyRun = RunState(
+        roomIndex: 2,
+        biome: Biome.hanokCourtyard,
+        roomType: RoomType.combat,
+        hp: 80,
+        maxHp: 125,
+        revivesLeft: 0,
+        seed: 7,
+      ).toJson()
+        ..remove('ginsengBonusHp');
+      expect(RunState.fromJson(legacyRun).ginsengBonusHp, 0);
+
+      final v2Run = RunState(
+        roomIndex: 2,
+        biome: Biome.hanokCourtyard,
+        roomType: RoomType.combat,
+        hp: 100,
+        maxHp: 150,
+        revivesLeft: 1,
+        seed: 7,
+        ginsengBonusHp: 50,
+      );
+      expect(RunState.fromJson(v2Run.toJson()).ginsengBonusHp, 50);
+    });
   });
 }

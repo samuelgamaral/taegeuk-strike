@@ -51,7 +51,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 500));
 
         expect(find.text('☰'), findsWidgets);
         expect(find.text('Chute Relâmpago'), findsOneWidget);
@@ -63,52 +63,33 @@ void main() {
         expect(find.text('Raro'), findsOneWidget);
         expect(find.text('Épico'), findsOneWidget);
         expect(find.text('Comum'), findsOneWidget);
-        expect(find.textContaining('Substituir'), findsOneWidget);
-        expect(find.textContaining('Aprimorar'), findsOneWidget);
+        expect(find.textContaining('Trocar'), findsWidgets);
+        expect(find.textContaining('Nv.'), findsWidgets);
 
         await tester.tap(find.byKey(const Key('boon_card_1')));
-        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
         expect(selected, same(offers[1]));
       },
     );
 
     testWidgets(
-      'AltarModal buys Passo Duplo, deducts Insígnias, and updates Faixa Branca to Faixa Amarela',
+      'RecordsModal displays Constellation progress as X/1000 nós na Constelação',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(800, 360));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        var meta = MetaProgress(insignias: 40);
+        final meta = MetaProgress(
+          insignias: 40,
+          unlockedNodeIds: {0, 1, 2, 3, 4, 5},
+        );
 
         await tester.pumpWidget(
-          _wrapApp(
-            StatefulBuilder(
-              builder: (context, setState) {
-                return AltarModal(
-                  meta: meta,
-                  onBuyUpgrade: (id) {
-                    setState(() {
-                      meta = meta.buyUpgrade(id);
-                    });
-                  },
-                  onClose: () {},
-                );
-              },
-            ),
-          ),
+          _wrapApp(RecordsModal(meta: meta, onClose: () {})),
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Faixa Branca'), findsOneWidget);
-        expect(find.textContaining('40'), findsWidgets);
-
-        await tester.tap(find.byKey(const Key('altar_buy_passoDuplo')));
-        await tester.pumpAndSettle();
-
-        expect(meta.insignias, 15);
-        expect(meta.levelOf(AltarUpgradeId.passoDuplo), 1);
-        expect(find.text('Faixa Amarela'), findsOneWidget);
-        expect(find.textContaining('15'), findsWidgets);
+        expect(find.textContaining('Faixa Amarela'), findsOneWidget);
+        expect(find.textContaining('5/1000 nós na Constelação'), findsOneWidget);
       },
     );
 
@@ -336,9 +317,10 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 500));
         expect(find.text('Pergaminho de Técnica'), findsOneWidget);
         await tester.tap(find.byKey(const Key('scroll_card_0')));
+        await tester.pump(const Duration(milliseconds: 350));
         expect(upgraded, BoonId.chamaDoDragao);
 
         var paused = false;

@@ -1,12 +1,15 @@
 import 'dart:ui';
 
 import '../core/constants.dart';
+import 'constellation_catalog.dart';
+import 'constellation_tree.dart';
+import 'hero_build.dart';
 
-/// Mastery belt ranks earned automatically from total purchased Altar levels.
+/// Mastery belt ranks earned automatically from total unlocked Constellation
+/// nodes (excluding root node `0`).
 ///
-/// Mastery passives are intentionally distinct from Altar tracks (no overlap).
-/// Higher ranks preserve previously unlocked belt bonuses, while Black Belt
-/// upgrades crit chance from 10% to 20% and unlocks the golden dash aura.
+/// Thresholds (v2): Branca (0), Amarela (5), Verde (20), Azul (50),
+/// Vermelha (120), Preta (250).
 enum BeltRank {
   white(
     displayName: 'Faixa Branca',
@@ -22,7 +25,7 @@ enum BeltRank {
   yellow(
     displayName: 'Faixa Amarela',
     beltColor: GameConstants.imperialGold,
-    minTotalRanks: 1,
+    minTotalRanks: 5,
     moveSpeedBonus: 0.05,
     insigniaBonus: 0.0,
     furyGainBonus: 0.0,
@@ -33,7 +36,7 @@ enum BeltRank {
   green(
     displayName: 'Faixa Verde',
     beltColor: GameConstants.dancheongJade,
-    minTotalRanks: 3,
+    minTotalRanks: 20,
     moveSpeedBonus: 0.05,
     insigniaBonus: 0.10,
     furyGainBonus: 0.0,
@@ -44,7 +47,7 @@ enum BeltRank {
   blue(
     displayName: 'Faixa Azul',
     beltColor: GameConstants.royalBlue,
-    minTotalRanks: 5,
+    minTotalRanks: 50,
     moveSpeedBonus: 0.05,
     insigniaBonus: 0.10,
     furyGainBonus: 0.10,
@@ -55,7 +58,7 @@ enum BeltRank {
   red(
     displayName: 'Faixa Vermelha',
     beltColor: GameConstants.taegeukCrimson,
-    minTotalRanks: 8,
+    minTotalRanks: 120,
     moveSpeedBonus: 0.05,
     insigniaBonus: 0.10,
     furyGainBonus: 0.10,
@@ -66,7 +69,7 @@ enum BeltRank {
   black(
     displayName: 'Faixa Preta',
     beltColor: GameConstants.inkBlack,
-    minTotalRanks: 11,
+    minTotalRanks: 250,
     moveSpeedBonus: 0.05,
     insigniaBonus: 0.10,
     furyGainBonus: 0.10,
@@ -109,7 +112,8 @@ enum BeltRank {
   }
 }
 
-/// The 5 independent permanent upgrade tracks at the Dojang Altar (11 total levels).
+/// Legacy v1 Altar upgrade tracks preserved strictly for lossless `v1 -> v2`
+/// save migration (full Insignia refund) and regression tests.
 enum AltarUpgradeId {
   passoDuplo(
     maxLevel: 1,
@@ -159,11 +163,25 @@ enum AltarUpgradeId {
     if (currentLevel < 0 || currentLevel >= maxLevel) return null;
     return costs[currentLevel];
   }
+
+  /// Total Insignias refunded for having purchased [level] levels of this track.
+  int refundForLevel(int level) {
+    final clamped = level.clamp(0, maxLevel);
+    var total = 0;
+    for (var i = 0; i < clamped; i++) {
+      total += costs[i];
+    }
+    return total;
+  }
 }
 
-/// Persistent Dojang progression, personal records, and audio/haptics preferences.
+/// Persistent Dojang progression (v2 schema: 1,000-node Constellation + HeroLoadout),
+/// personal records, and audio/haptics preferences.
 class MetaProgress {
   MetaProgress({
+    this.schemaVersion = currentSchemaVersion,
+    Set<int> unlockedNodeIds = const {0},
+    HeroLoadout? loadout,
     Map<AltarUpgradeId, int> upgrades = const {},
     int insignias = 0,
     int totalRuns = 0,
@@ -173,18 +191,36 @@ class MetaProgress {
     this.sfxEnabled = true,
     this.musicEnabled = true,
     this.hapticsEnabled = true,
-  }) : upgrades = Map.unmodifiable({
+  }) : unlockedNodeIds = Set.unmodifiable({
+         0,
+         for (final id in unlockedNodeIds)
+           if (id >= 0 && id < ConstellationTree.totalNodes) id,
+       }),
+       upgrades = Map.unmodifiable({
          for (final id in AltarUpgradeId.values)
            id: (upgrades[id] ?? 0).clamp(0, id.maxLevel),
        }),
        insignias = insignias < 0 ? 0 : insignias,
        totalRuns = totalRuns < 0 ? 0 : totalRuns,
        totalWins = totalWins < 0 ? 0 : totalWins,
-       bestRoom = bestRoom.clamp(0, GameConstants.totalRooms);
+       bestRoom = bestRoom.clamp(0, GameConstants.totalRooms),
+       loadout = (loadout ?? HeroLoadout.initial()).sanitized({
+         0,
+         for (final id in unlockedNodeIds)
+           if (id >= 0 && id < ConstellationTree.totalNodes) id,
+       }, ConstellationTree.instance);
 
   factory MetaProgress.initial() => MetaProgress();
 
+  static const int currentSchemaVersion = 2;
+
+  final int schemaVersion;
+  final Set<int> unlockedNodeIds;
+  final HeroLoadout loadout;
+
+  /// Legacy v1 map retained temporarily as a migration/compatibility shim (Ruling 2).
   final Map<AltarUpgradeId, int> upgrades;
+
   final int insignias;
   final int totalRuns;
   final int totalWins;
@@ -194,38 +230,113 @@ class MetaProgress {
   final bool musicEnabled;
   final bool hapticsEnabled;
 
+  /// Count of unlocked Constellation nodes excluding root node `0`.
+  int get totalUnlockedNodes =>
+      unlockedNodeIds.length > 1 ? unlockedNodeIds.length - 1 : 0;
+
+  /// Alias used by legacy UI/tests until Task 7 updates all callers.
+  int get totalUpgradeRanks => totalUnlockedNodes;
+
+  BeltRank get beltRank => BeltRank.fromTotalRanks(totalUnlockedNodes);
+
+  int spentInsignias({ConstellationTree? tree}) {
+    final activeTree = tree ?? ConstellationTree.instance;
+    var total = 0;
+    for (final id in unlockedNodeIds) {
+      if (id == 0) continue;
+      final node = activeTree.nodeById(id);
+      if (node != null) total += node.cost;
+    }
+    return total;
+  }
+
+  MetaProgress unlockNode(int nodeId, {ConstellationTree? tree}) {
+    final activeTree = tree ?? ConstellationTree.instance;
+    final node = activeTree.nodeById(nodeId);
+    if (node == null) return this;
+    if (unlockedNodeIds.contains(nodeId)) return this;
+    if (!activeTree.isAdjacentToUnlocked(unlockedNodeIds, nodeId)) return this;
+    if (insignias < node.cost) return this;
+
+    final nextUnlocked = <int>{...unlockedNodeIds, nodeId};
+    return copyWith(
+      unlockedNodeIds: nextUnlocked,
+      insignias: insignias - node.cost,
+    );
+  }
+
+  MetaProgress unlockPath(int targetNodeId, {ConstellationTree? tree}) {
+    final activeTree = tree ?? ConstellationTree.instance;
+    final path = activeTree.findShortestPath(unlockedNodeIds, targetNodeId);
+    if (path.isEmpty) return this;
+    final totalCost = path.fold<int>(
+      0,
+      (sum, id) => sum + (activeTree.nodeById(id)?.cost ?? 0),
+    );
+    if (insignias < totalCost) return this;
+
+    final nextUnlocked = <int>{...unlockedNodeIds, ...path};
+    return copyWith(
+      unlockedNodeIds: nextUnlocked,
+      insignias: insignias - totalCost,
+    );
+  }
+
+  MetaProgress respecTree({ConstellationTree? tree}) {
+    final refund = spentInsignias(tree: tree);
+    return copyWith(
+      unlockedNodeIds: const {0},
+      loadout: HeroLoadout.initial(),
+      insignias: insignias + refund,
+    );
+  }
+
+  MetaProgress equipClass(HeroClassId classId, {ConstellationTree? tree}) {
+    final activeTree = tree ?? ConstellationTree.instance;
+    if (classId != HeroClassId.aprendiz) {
+      final nodeId = activeTree.classNodeId(classId);
+      if (nodeId == null || !unlockedNodeIds.contains(nodeId)) return this;
+    }
+    return copyWith(loadout: loadout.copyWith(activeClassId: classId));
+  }
+
+  MetaProgress equipRelic(
+    GearSlot slot,
+    String? relicId, {
+    ConstellationTree? tree,
+  }) {
+    final activeTree = tree ?? ConstellationTree.instance;
+    if (relicId != null) {
+      final def = ConstellationCatalog.relicById(relicId);
+      if (def == null || def.slot != slot) return this;
+      final nodeId = activeTree.relicNodeId(relicId);
+      if (nodeId == null || !unlockedNodeIds.contains(nodeId)) return this;
+    }
+    return copyWith(loadout: loadout.withSlot(slot, relicId));
+  }
+
+  // --- Legacy v1 shims (Ruling 2: kept until Task 7 wires Constellation everywhere) ---
   int levelOf(AltarUpgradeId id) => (upgrades[id] ?? 0).clamp(0, id.maxLevel);
 
-  int get totalUpgradeRanks => upgrades.values.fold<int>(0, (a, b) => a + b);
-
-  BeltRank get beltRank => BeltRank.fromTotalRanks(totalUpgradeRanks);
-
-  /// Base Dash charges before in-run Boons (1 base + 1 from Passo Duplo, capped at 2).
   int get baseDashCharges =>
       (GameConstants.baseDashCharges + levelOf(AltarUpgradeId.passoDuplo))
-          .clamp(1, 2);
+          .clamp(1, GameConstants.maxBaseDashChargesCap);
 
-  /// Bonus max HP granted by Vitalidade (0 / 15 / 30 / 45).
   int get bonusMaxHp => levelOf(AltarUpgradeId.vitalidade) * 15;
 
-  /// Base damage multiplier granted by Potência do Chute (1.0 / 1.1 / 1.2 / 1.3).
   double get damageMultiplier =>
       1.0 + levelOf(AltarUpgradeId.potenciaDoChute) * 0.10;
 
-  /// Max Ki charges (2 base + 1 at Fluxo de Ki I, capped at 3).
   int get maxKiCharges =>
       (GameConstants.kiBaseCharges +
               (levelOf(AltarUpgradeId.fluxoDeKi) >= 1 ? 1 : 0))
           .clamp(GameConstants.kiBaseCharges, GameConstants.maxKiChargesCap);
 
-  /// Ki recharge multiplier (1.0 normally, 0.8 at Fluxo de Ki II).
   double get kiCooldownMultiplier =>
       levelOf(AltarUpgradeId.fluxoDeKi) >= 2 ? 0.8 : 1.0;
 
-  /// Revives per run restoring 40% HP (0 / 1 / 2).
-  int get revivesPerRun =>
-      levelOf(AltarUpgradeId.espiritoIndomavel)
-          .clamp(0, GameConstants.maxRevivesCap);
+  int get revivesPerRun => levelOf(AltarUpgradeId.espiritoIndomavel)
+      .clamp(0, GameConstants.maxRevivesCap);
 
   int? nextCost(AltarUpgradeId id) => id.costForNextLevel(levelOf(id));
 
@@ -243,8 +354,12 @@ class MetaProgress {
     nextUpgrades[id] = levelOf(id) + 1;
     return copyWith(upgrades: nextUpgrades, insignias: insignias - cost);
   }
+  // --- End legacy shims ---
 
   MetaProgress copyWith({
+    int? schemaVersion,
+    Set<int>? unlockedNodeIds,
+    HeroLoadout? loadout,
     Map<AltarUpgradeId, int>? upgrades,
     int? insignias,
     int? totalRuns,
@@ -257,6 +372,9 @@ class MetaProgress {
     bool? hapticsEnabled,
   }) {
     return MetaProgress(
+      schemaVersion: schemaVersion ?? this.schemaVersion,
+      unlockedNodeIds: unlockedNodeIds ?? this.unlockedNodeIds,
+      loadout: loadout ?? this.loadout,
       upgrades: upgrades ?? this.upgrades,
       insignias: insignias ?? this.insignias,
       totalRuns: totalRuns ?? this.totalRuns,
@@ -272,7 +390,11 @@ class MetaProgress {
   }
 
   Map<String, dynamic> toJson() {
+    final sortedNodes = unlockedNodeIds.toList()..sort();
     return {
+      'schemaVersion': currentSchemaVersion,
+      'unlockedNodeIds': sortedNodes,
+      'loadout': loadout.toJson(),
       'upgrades': {
         for (final entry in upgrades.entries) entry.key.name: entry.value,
       },
@@ -292,15 +414,6 @@ class MetaProgress {
     if (rawUpgrades != null && rawUpgrades is! Map) {
       throw const FormatException('MetaProgress upgrades must be a map');
     }
-    final parsedUpgrades = <AltarUpgradeId, int>{};
-    if (rawUpgrades is Map) {
-      for (final id in AltarUpgradeId.values) {
-        final rawValue = rawUpgrades[id.name];
-        if (rawValue is num) {
-          parsedUpgrades[id] = rawValue.toInt().clamp(0, id.maxLevel);
-        }
-      }
-    }
 
     int readInt(String key, int fallback) {
       final value = json[key];
@@ -312,15 +425,70 @@ class MetaProgress {
       return value is bool ? value : fallback;
     }
 
+    final rawSchema = json['schemaVersion'];
+    final schemaVersion = rawSchema is num ? rawSchema.toInt() : 1;
+
     final rawBestClear = json['bestClearSeconds'];
     final parsedBestClear =
         rawBestClear is num && rawBestClear.isFinite && rawBestClear >= 0
         ? rawBestClear.toDouble()
         : null;
 
+    var parsedInsignias = readInt('insignias', 0);
+
+    // Lossless v1 -> v2 migration: refund all legacy Altar upgrades to Insignias.
+    if (schemaVersion < currentSchemaVersion && rawUpgrades is Map) {
+      for (final id in AltarUpgradeId.values) {
+        final rawValue = rawUpgrades[id.name];
+        if (rawValue is num) {
+          parsedInsignias += id.refundForLevel(rawValue.toInt());
+        }
+      }
+      return MetaProgress(
+        schemaVersion: currentSchemaVersion,
+        unlockedNodeIds: const {0},
+        loadout: HeroLoadout.initial(),
+        upgrades: const {},
+        insignias: parsedInsignias,
+        totalRuns: readInt('totalRuns', 0),
+        totalWins: readInt('totalWins', 0),
+        bestRoom: readInt('bestRoom', 0),
+        bestClearSeconds: parsedBestClear,
+        sfxEnabled: readBool('sfxEnabled', true),
+        musicEnabled: readBool('musicEnabled', true),
+        hapticsEnabled: readBool('hapticsEnabled', true),
+      );
+    }
+
+    final rawNodes = json['unlockedNodeIds'];
+    if (rawNodes != null && rawNodes is! List) {
+      throw const FormatException('MetaProgress unlockedNodeIds must be a list');
+    }
+    final parsedNodes = <int>{0};
+    if (rawNodes is List) {
+      for (final entry in rawNodes) {
+        if (entry is num) {
+          final id = entry.toInt();
+          if (id >= 0 && id < ConstellationTree.totalNodes) {
+            parsedNodes.add(id);
+          }
+        }
+      }
+    }
+
+    final rawLoadout = json['loadout'];
+    final parsedLoadout = rawLoadout is Map<String, dynamic>
+        ? HeroLoadout.fromJson(rawLoadout)
+        : (rawLoadout is Map
+              ? HeroLoadout.fromJson(Map<String, dynamic>.from(rawLoadout))
+              : HeroLoadout.initial());
+
     return MetaProgress(
-      upgrades: parsedUpgrades,
-      insignias: readInt('insignias', 0),
+      schemaVersion: currentSchemaVersion,
+      unlockedNodeIds: parsedNodes,
+      loadout: parsedLoadout.sanitized(parsedNodes, ConstellationTree.instance),
+      upgrades: const {},
+      insignias: parsedInsignias,
       totalRuns: readInt('totalRuns', 0),
       totalWins: readInt('totalWins', 0),
       bestRoom: readInt('bestRoom', 0),

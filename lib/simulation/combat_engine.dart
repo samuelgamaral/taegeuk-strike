@@ -6,6 +6,7 @@ import 'package:flame/extensions.dart';
 import '../core/constants.dart';
 import '../models/belt_and_meta.dart';
 import '../models/boon.dart';
+import '../models/hero_build.dart';
 import 'arena_geometry.dart';
 import 'movement_controller.dart';
 
@@ -335,11 +336,15 @@ class CombatEngine {
     required List<EquippedBoon> boons,
   }) {
     final toTarget = target.position - swing.origin;
+    final targetRadius = max(0.0, target.radius);
     final reach =
-        effectiveSwingRange(swing: swing, boons: boons) +
-        max(0.0, target.radius);
+        effectiveSwingRange(swing: swing, boons: boons) + targetRadius;
     final distSq = toTarget.length2;
     if (distSq > reach * reach) return false;
+    if (swing.minRangeExclusive > 0.0) {
+      final minReach = swing.minRangeExclusive + targetRadius;
+      if (distSq <= minReach * minReach) return false;
+    }
     if (swing.arcRadians >= 2.0 * pi - 1e-4 || distSq <= 1e-8) return true;
 
     final dir = swing.direction.length2 > 1e-8
@@ -350,19 +355,27 @@ class CombatEngine {
     return acos(dot) <= swing.arcRadians * 0.5 + 1e-6;
   }
 
-  /// Max player HP including Altar *Vitalidade* and Gam *Fonte da Montanha* (+15%).
+  /// Max player HP including Constellation `bonusMaxHp`, Gam *Fonte da Montanha*
+  /// (+15%), and explicit run-level [ginsengBonusHp].
   static int computeMaxHp({
     required MetaProgress meta,
     required List<EquippedBoon> boons,
+    int ginsengBonusHp = 0,
+    HeroBuildStats? buildStats,
   }) {
-    final base = GameConstants.baseMaxHp + meta.bonusMaxHp;
+    final stats = buildStats ?? ConstellationStatsResolver.resolve(meta);
+    final base = GameConstants.baseMaxHp + stats.bonusMaxHp;
     final hasFonte = _findBoon(boons, BoonId.fonteDaMontanha) != null;
-    return hasFonte ? (base * fonteDaMontanhaMaxHpMultiplier).round() : base;
+    final scaled = hasFonte
+        ? (base * fonteDaMontanhaMaxHpMultiplier).round()
+        : base;
+    return scaled + max(0, ginsengBonusHp);
   }
 
   /// Resolves a melee kick, dash-kick, Special (*Momdollyo*), or Fury swing
   /// against [target], including guard blocking/breaking, crits, Ki Mark,
-  /// *Postura Inabalável*, kick/special Boons, and *Espírito Ardente* on kill.
+  /// *Postura Inabalável*, kick/special Boons, class passives, and
+  /// *Espírito Ardente* on kill.
   ///
   /// When resolving a single multi-target `FighterAction.special` swing across
   /// multiple enemies, pass full [allTargets] on every hit (so *Espírito
@@ -377,16 +390,26 @@ class CombatEngine {
     required List<EquippedBoon> boons,
     required Random rng,
     bool triggerSpecialAoE = true,
+    HeroBuildStats? buildStats,
   }) {
+    final stats = buildStats ?? ConstellationStatsResolver.resolve(meta);
     final triggeredEffects = <String>[];
     final chainHits = <({String targetId, int damage})>[];
     final pendingExplosions = Queue<CombatTarget>();
 
-    var rawDamage = baseKickDamage * swing.damageScale * meta.damageMultiplier;
+    var rawDamage = baseKickDamage * swing.damageScale * stats.damageMultiplier;
 
     if (swing.isCounterEmpowered) {
-      // swing.damageScale already carries the 1.5x counter bonus from Task 3.
+      // swing.damageScale already carries the counter bonus from MovementController.
       triggeredEffects.add('counterAttack');
+    }
+
+    final isSpecial = swing.action == FighterAction.special;
+    final guardActive =
+        target.hasFrontalShield && target.shieldBrokenTimer <= 0.0;
+    if (isSpecial && stats.hasStaffGuardBonus && guardActive) {
+      rawDamage *= 1.25;
+      triggeredEffects.add('mongeBastaoGuardBonus');
     }
 
     if (target.status.isMarked) {
@@ -400,7 +423,7 @@ class CombatEngine {
       triggeredEffects.add('posturaInabalavel');
     }
 
-    final isCrit = _rollCrit(meta, rng);
+    final isCrit = _rollCrit(stats, rng);
     if (isCrit) {
       rawDamage *= GameConstants.critMultiplier;
       triggeredEffects.add('crit');
@@ -408,8 +431,6 @@ class CombatEngine {
 
     var guardBlocked = false;
     var guardBroken = false;
-    final guardActive =
-        target.hasFrontalShield && target.shieldBrokenTimer <= 0.0;
     if (guardActive) {
       if (swing.breaksGuard) {
         guardBroken = true;
@@ -426,7 +447,31 @@ class CombatEngine {
     final killed = _applyDamage(target, damage);
 
     final isKick = _isKickAction(swing.action);
-    final isSpecial = swing.action == FighterAction.special;
+
+    // Lutador do Trovão: on-hit Dash-Kick lightning arc to 1 nearest target in 95px.
+    if (swing.isDashKick && stats.hasThunderDashArc) {
+      final hops = _collectChainTargets(
+        origin: target.position,
+        allTargets: allTargets,
+        excludedIds: {target.id},
+        range: chainLightningRange,
+        maxCount: 1,
+      );
+      if (hops.isNotEmpty) {
+        triggeredEffects.add('lutadorTrovaoArc');
+        final arcDamage = max(
+          1,
+          (baseKickDamage * 0.50 * stats.damageMultiplier).round(),
+        );
+        for (final chained in hops) {
+          final chainKilled = _applyDamage(chained, arcDamage);
+          chainHits.add((targetId: chained.id, damage: arcDamage));
+          if (chainKilled && chained.status.isBurning) {
+            pendingExplosions.add(chained);
+          }
+        }
+      }
+    }
 
     // Kick-slot Boons.
     if (isKick) {
@@ -472,9 +517,6 @@ class CombatEngine {
     }
 
     // Special-slot Boons.
-    // Note for Task 6: pass `triggerSpecialAoE: isFirstHit` when resolving a
-    // single multi-target Special swing while keeping full `allTargets` so
-    // Espírito Ardente still fires for kills on hits 2..N.
     if (isSpecial) {
       final tornado = _findBoon(boons, BoonId.tornadoSolar);
       if (tornado != null) {
@@ -589,19 +631,23 @@ class CombatEngine {
 
   /// Resolves a *Kihap* (Onda de Ki) projectile hitting [target], applying the
   /// `4.0s` Ki Mark (`+25%` melee damage) plus Ki-slot Boons (*Kihap Tempestuoso*
-  /// and *Onda de Lótus*).
+  /// and *Onda de Lótus*) when [triggerBoonAoE] is `true`.
   HitResult resolveKiHit({
     required CombatTarget target,
     required List<CombatTarget> allTargets,
     required MetaProgress meta,
     required List<EquippedBoon> boons,
     required Random rng,
+    bool triggerBoonAoE = true,
+    HeroBuildStats? buildStats,
   }) {
+    final stats = buildStats ?? ConstellationStatsResolver.resolve(meta);
     final triggeredEffects = <String>[];
     final chainHits = <({String targetId, int damage})>[];
     final pendingExplosions = Queue<CombatTarget>();
 
-    var rawDamage = baseKiDamage * meta.damageMultiplier;
+    var rawDamage =
+        baseKiDamage * stats.damageMultiplier * stats.kiDamageMultiplier;
 
     // Evaluate Postura Inabalável before applying the fresh Ki Mark so an
     // unmarked target is not self-buffed on the marking cast.
@@ -611,7 +657,7 @@ class CombatEngine {
       triggeredEffects.add('posturaInabalavel');
     }
 
-    final isCrit = _rollCrit(meta, rng);
+    final isCrit = _rollCrit(stats, rng);
     if (isCrit) {
       rawDamage *= GameConstants.critMultiplier;
       triggeredEffects.add('crit');
@@ -623,53 +669,59 @@ class CombatEngine {
     target.status.applyKiMark(GameConstants.kiMarkDuration);
     triggeredEffects.add('kiMarkApplied');
 
-    final kihap = _findBoon(boons, BoonId.kihapTempestuoso);
-    if (kihap != null) {
-      final bounces = _collectChainTargets(
-        origin: target.position,
-        allTargets: allTargets,
-        excludedIds: {target.id},
-        range: kihapBounceRange,
-        maxCount: kihapExtraBounces,
-      );
-      if (bounces.isNotEmpty) {
-        triggeredEffects.add('kihapTempestuoso');
-        final bounceDamage = max(
-          1,
-          (baseKiDamage * meta.damageMultiplier * kihap.powerScale).round(),
+    if (triggerBoonAoE) {
+      final kihap = _findBoon(boons, BoonId.kihapTempestuoso);
+      if (kihap != null) {
+        final bounces = _collectChainTargets(
+          origin: target.position,
+          allTargets: allTargets,
+          excludedIds: {target.id},
+          range: kihapBounceRange,
+          maxCount: kihapExtraBounces,
         );
-        for (final bounced in bounces) {
-          final bounceKilled = _applyDamage(bounced, bounceDamage);
-          bounced.status.applyKiMark(GameConstants.kiMarkDuration);
-          chainHits.add((targetId: bounced.id, damage: bounceDamage));
-          if (bounceKilled && bounced.status.isBurning) {
-            pendingExplosions.add(bounced);
+        if (bounces.isNotEmpty) {
+          triggeredEffects.add('kihapTempestuoso');
+          final bounceDamage = max(
+            1,
+            (baseKiDamage *
+                    stats.damageMultiplier *
+                    stats.kiDamageMultiplier *
+                    kihap.powerScale)
+                .round(),
+          );
+          for (final bounced in bounces) {
+            final bounceKilled = _applyDamage(bounced, bounceDamage);
+            bounced.status.applyKiMark(GameConstants.kiMarkDuration);
+            chainHits.add((targetId: bounced.id, damage: bounceDamage));
+            if (bounceKilled && bounced.status.isBurning) {
+              pendingExplosions.add(bounced);
+            }
           }
         }
       }
-    }
 
-    final lotus = _findBoon(boons, BoonId.ondaDeLotus);
-    if (lotus != null) {
-      final chillDuration = ondaDeLotusChillDuration * lotus.powerScale;
-      target.status.applyChill(chillDuration);
-      triggeredEffects.add('ondaDeLotus');
+      final lotus = _findBoon(boons, BoonId.ondaDeLotus);
+      if (lotus != null) {
+        final chillDuration = ondaDeLotusChillDuration * lotus.powerScale;
+        target.status.applyChill(chillDuration);
+        triggeredEffects.add('ondaDeLotus');
 
-      final radiusSq = ondaDeLotusRadius * ondaDeLotusRadius;
-      final splashDamage = max(
-        1,
-        (ondaDeLotusSplashDamage * lotus.powerScale).round(),
-      );
-      for (final other in allTargets) {
-        if (other.id == target.id || other.hp <= 0) continue;
-        if (other.position.distanceToSquared(target.position) > radiusSq) {
-          continue;
-        }
-        other.status.applyChill(chillDuration);
-        final splashKilled = _applyDamage(other, splashDamage);
-        chainHits.add((targetId: other.id, damage: splashDamage));
-        if (splashKilled && other.status.isBurning) {
-          pendingExplosions.add(other);
+        final radiusSq = ondaDeLotusRadius * ondaDeLotusRadius;
+        final splashDamage = max(
+          1,
+          (ondaDeLotusSplashDamage * lotus.powerScale).round(),
+        );
+        for (final other in allTargets) {
+          if (other.id == target.id || other.hp <= 0) continue;
+          if (other.position.distanceToSquared(target.position) > radiusSq) {
+            continue;
+          }
+          other.status.applyChill(chillDuration);
+          final splashKilled = _applyDamage(other, splashDamage);
+          chainHits.add((targetId: other.id, damage: splashDamage));
+          if (splashKilled && other.status.isBurning) {
+            pendingExplosions.add(other);
+          }
         }
       }
     }
@@ -857,20 +909,31 @@ class CombatEngine {
     }
   }
 
-  /// Applies Gon *Postura Inabalável* (`-15%` flat incoming damage reduction)
-  /// and absorbs remaining damage against [currentShield].
+  /// Applies combined `buildStats.damageReduction` + Gon *Postura Inabalável*
+  /// (`-15%`), hard-capped at `0.60`, then absorbs remaining damage against
+  /// [currentShield].
   ({int shieldAbsorbed, int hpDamage}) computePlayerDamageTaken({
     required int rawDamage,
     required int currentShield,
     required List<EquippedBoon> boons,
+    MetaProgress? meta,
+    HeroBuildStats? buildStats,
   }) {
     if (rawDamage <= 0) {
       return (shieldAbsorbed: 0, hpDamage: 0);
     }
 
+    final stats =
+        buildStats ??
+        (meta != null
+            ? ConstellationStatsResolver.resolve(meta)
+            : HeroBuildStats.baseline);
     final hasPostura = _findBoon(boons, BoonId.posturaInabalavel) != null;
-    final reduced = hasPostura
-        ? max(1, (rawDamage * (1.0 - posturaIncomingReduction)).round())
+    final totalReduction =
+        (stats.damageReduction + (hasPostura ? posturaIncomingReduction : 0.0))
+            .clamp(0.0, GameConstants.maxDamageReduction);
+    final reduced = totalReduction > 0.0
+        ? max(1, (rawDamage * (1.0 - totalReduction)).round())
         : rawDamage;
     final safeShield = max(0, currentShield);
     final shieldAbsorbed = min(safeShield, reduced);
@@ -879,12 +942,15 @@ class CombatEngine {
   }
 
   /// Triggers Dash-slot Boon effects at the start of a dash (*Passo do Trovão*,
-  /// *Rastro Incandescente*, *Fluxo Sereno*, and *Muralha de Jade*).
+  /// *Rastro Incandescente*, *Fluxo Sereno*, and *Muralha de Jade* with dynamic
+  /// startingShield-aware ceiling capped globally at `80`).
   DashStartResult onDashStart({
     required Vector2 origin,
     required List<CombatTarget> allTargets,
     required List<EquippedBoon> boons,
     required int currentShield,
+    MetaProgress? meta,
+    HeroBuildStats? buildStats,
   }) {
     final lightningHits = <({String targetId, int damage, bool killed})>[];
     final spawnedHazards = <HazardZone>[];
@@ -951,14 +1017,23 @@ class CombatEngine {
       triggeredEffects.add('fluxoSereno');
     }
 
-    // Gon: Muralha de Jade (15-HP shield, capped at 20 per room).
+    // Gon: Muralha de Jade (15-HP shield, up to 20 granted per room, dynamic ceiling).
     var shieldGranted = 0;
     var newShield = max(0, currentShield);
     final jade = _findBoon(boons, BoonId.muralhaDeJade);
     if (jade != null) {
+      final stats =
+          buildStats ??
+          (meta != null
+              ? ConstellationStatsResolver.resolve(meta)
+              : HeroBuildStats.baseline);
+      final effectiveCap = min(
+        GameConstants.maxTotalShieldCap,
+        max(jadeShieldCap, stats.startingShield + jadeShieldCap),
+      );
       final rawGrant = (jadeShieldBaseGrant * jade.powerScale).round();
       final roomRemaining = max(0, jadeShieldCap - _roomJadeShieldGranted);
-      final capRemaining = max(0, jadeShieldCap - newShield);
+      final capRemaining = max(0, effectiveCap - newShield);
       shieldGranted = min(rawGrant, min(roomRemaining, capRemaining));
       if (shieldGranted > 0) {
         newShield += shieldGranted;
@@ -1135,8 +1210,8 @@ class CombatEngine {
     return approachDir.dot(targetFacing) > frontalShieldDotThreshold;
   }
 
-  static bool _rollCrit(MetaProgress meta, Random rng) {
-    final critChance = meta.beltRank.critChance;
+  static bool _rollCrit(HeroBuildStats stats, Random rng) {
+    final critChance = stats.critChance;
     return critChance > 0.0 && rng.nextDouble() < critChance;
   }
 

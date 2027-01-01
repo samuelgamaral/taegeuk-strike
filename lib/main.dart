@@ -7,6 +7,7 @@ import 'core/constants.dart';
 import 'game/taegeuk_game.dart';
 import 'services/storage_service.dart';
 import 'ui/boon_modal.dart';
+import 'ui/constellation_modal.dart';
 import 'ui/controls_overlay.dart';
 import 'ui/dojang_modals.dart';
 import 'ui/hud_overlay.dart';
@@ -132,7 +133,11 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
                         fit: StackFit.expand,
                         children: [
                           ControlsOverlay(game: _game, hud: hud),
-                          HudOverlay(hud: hud, onPause: _game.togglePause),
+                          HudOverlay(
+                            hud: hud,
+                            onPause: _game.togglePause,
+                            boonCelebration: hud.boonCelebration,
+                          ),
                         ],
                       );
 
@@ -151,9 +156,14 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver {
                       );
 
                     case GameOverlayState.altar:
-                      return AltarModal(
+                      return ConstellationModal(
                         meta: hud.meta,
-                        onBuyUpgrade: _game.buyAltarUpgrade,
+                        atlas: _game.atlas,
+                        onUnlockNode: _game.unlockConstellationNode,
+                        onUnlockPath: _game.unlockConstellationPath,
+                        onRespec: _game.respecConstellation,
+                        onEquipClass: _game.equipHeroClass,
+                        onEquipRelic: _game.equipHeroRelic,
                         onClose: _game.closeOverlay,
                       );
 

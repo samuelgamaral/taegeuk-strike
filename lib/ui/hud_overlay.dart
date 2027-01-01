@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../core/constants.dart';
 import '../game/taegeuk_game.dart';
 import '../models/belt_and_meta.dart';
+import '../models/boon.dart';
+import 'boon_artwork.dart';
 
 /// Shared contrast helper so Gam / Raro royal-blue borders & badges pop
 /// crisply against the translucent `#E6141824` lacquer surfaces.
@@ -20,15 +22,22 @@ Color taegeukAccentColor(Color color) {
 /// Passive indicators sit inside [IgnorePointer] so touches near the top-left
 /// always flow straight through to the floating joystick.
 class HudOverlay extends StatelessWidget {
-  const HudOverlay({super.key, required this.hud, required this.onPause});
+  const HudOverlay({
+    super.key,
+    required this.hud,
+    required this.onPause,
+    this.boonCelebration,
+  });
 
   final HudSnapshot hud;
   final VoidCallback onPause;
+  final BoonCelebrationData? boonCelebration;
 
   @override
   Widget build(BuildContext context) {
     final showBoss = hud.bossName != null && hud.bossMaxHp > 0;
     final showDummy = hud.inDojang && (hud.dummyCombo > 0 || hud.dummyDps > 0);
+    final activeBoons = hud.boons.take(6).toList(growable: false);
 
     return SafeArea(
       child: Padding(
@@ -39,11 +48,65 @@ class HudOverlay extends StatelessWidget {
             IgnorePointer(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _PlayerVitalsPanel(hud: hud),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _PlayerVitalsPanel(hud: hud),
+                          if (activeBoons.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Wrap(
+                              spacing: 4,
+                              children: [
+                                for (final boon in activeBoons)
+                                  Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      BoonArtwork(
+                                        boonId: boon.id,
+                                        rarity: boon.rarity,
+                                        size: 20,
+                                        compact: true,
+                                      ),
+                                      if (boon.level > 1)
+                                        Positioned(
+                                          right: -2,
+                                          bottom: -2,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 2.5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: GameConstants.inkBlack,
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                              border: Border.all(
+                                                color: GameConstants.imperialGold,
+                                                width: 0.8,
+                                              ),
+                                            ),
+                                            child: Text(
+                                              '${boon.level}',
+                                              style: const TextStyle(
+                                                color: GameConstants.imperialGold,
+                                                fontSize: 7.5,
+                                                fontWeight: FontWeight.w900,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Column(
@@ -51,7 +114,11 @@ class HudOverlay extends StatelessWidget {
                           children: [
                             if (showBoss) _BossBanner(hud: hud),
                             if (showDummy) _DummyMeterBanner(hud: hud),
-                            if (hud.toastMessage != null) ...[
+                            if (boonCelebration != null) ...[
+                              if (showBoss || showDummy)
+                                const SizedBox(height: 4),
+                              BoonCelebrationBanner(data: boonCelebration!),
+                            ] else if (hud.toastMessage != null) ...[
                               if (showBoss || showDummy)
                                 const SizedBox(height: 4),
                               _ToastBanner(message: hud.toastMessage!),
@@ -580,6 +647,75 @@ class _PauseButton extends StatelessWidget {
             size: 22,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Prominent transient banner shown in the top-center HUD for `1.6s` when a
+/// run Boon is acquired, swapped, or upgraded.
+class BoonCelebrationBanner extends StatelessWidget {
+  const BoonCelebrationBanner({super.key, required this.data});
+
+  final BoonCelebrationData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderColor = taegeukAccentColor(data.accentColor);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: GameConstants.uiLacquer,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor, width: 1.8),
+        boxShadow: [
+          BoxShadow(
+            color: borderColor.withValues(alpha: 0.45),
+            blurRadius: 12,
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          BoonArtwork(
+            boonId: data.boonId,
+            isGold: data.isGold,
+            rarity: data.rarity ?? BoonRarity.common,
+            size: 32,
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  data.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: GameConstants.dobokWhite,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+                Text(
+                  data.subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: borderColor,
+                    fontSize: 9.0,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

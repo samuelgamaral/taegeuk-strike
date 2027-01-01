@@ -58,12 +58,21 @@ abstract final class GameConstants {
   static const double hitstopHeavy = 0.055;
   static const double hitstopKillOrBoss = 0.075;
 
-  // Player base stats & hard resource caps (§5.7).
+  // Player base stats & v2 Constellation hard caps (§7.2).
   static const int baseMaxHp = 100;
   static const int baseDashCharges = 1;
-  static const int maxDashChargesCap = 3;
-  static const int maxKiChargesCap = 3;
-  static const int maxRevivesCap = 2;
+  static const int maxBaseDashChargesCap = 3;
+  static const int maxDashChargesCap = 4; // includes Vento Celeste
+  static const int maxKiChargesCap = 5;
+  static const int maxRevivesCap = 3;
+  static const double maxMoveSpeedMultiplier = 1.60;
+  static const double maxAttackCadenceMultiplier = 1.45;
+  static const double maxDamageReduction = 0.60;
+  static const double maxCritChance = 0.75;
+  static const double maxCooldownReduction = 0.45;
+  static const double maxMeleeRangeMultiplier = 1.60;
+  static const int startingShieldCap = 60;
+  static const int maxTotalShieldCap = 80;
   static const double reviveHpFraction = 0.40;
 
   // Run & Boon pool rules (§5.5).

@@ -188,9 +188,11 @@ class RunState {
     this.pendingBoonTrigram,
     this.sanctuaryHealed = false,
     this.pendingScrollUpgrade = false,
+    int ginsengBonusHp = 0,
   }) : boons = List.unmodifiable(boons),
        nextDoors = List.unmodifiable(nextDoors),
-       shopItems = List.unmodifiable(shopItems);
+       shopItems = List.unmodifiable(shopItems),
+       ginsengBonusHp = ginsengBonusHp < 0 ? 0 : ginsengBonusHp;
 
   final int roomIndex;
   final Biome biome;
@@ -213,6 +215,7 @@ class RunState {
   final Trigram? pendingBoonTrigram;
   final bool sanctuaryHealed;
   final bool pendingScrollUpgrade;
+  final int ginsengBonusHp;
 
   int get actNumber => roomIndex <= 3 ? 1 : (roomIndex <= 6 ? 2 : 3);
 
@@ -239,6 +242,7 @@ class RunState {
     bool clearPendingBoonTrigram = false,
     bool? sanctuaryHealed,
     bool? pendingScrollUpgrade,
+    int? ginsengBonusHp,
   }) {
     return RunState(
       roomIndex: roomIndex ?? this.roomIndex,
@@ -264,6 +268,7 @@ class RunState {
           : (pendingBoonTrigram ?? this.pendingBoonTrigram),
       sanctuaryHealed: sanctuaryHealed ?? this.sanctuaryHealed,
       pendingScrollUpgrade: pendingScrollUpgrade ?? this.pendingScrollUpgrade,
+      ginsengBonusHp: ginsengBonusHp ?? this.ginsengBonusHp,
     );
   }
 
@@ -289,6 +294,7 @@ class RunState {
     'pendingBoonTrigram': pendingBoonTrigram?.name,
     'sanctuaryHealed': sanctuaryHealed,
     'pendingScrollUpgrade': pendingScrollUpgrade,
+    'ginsengBonusHp': ginsengBonusHp,
   };
 
   factory RunState.fromJson(Map<String, dynamic> json) {
@@ -378,6 +384,7 @@ class RunState {
     final rawDefeated = json['enemiesDefeated'];
     final rawSanctuaryHealed = json['sanctuaryHealed'];
     final rawPendingScroll = json['pendingScrollUpgrade'];
+    final rawGinsengBonus = json['ginsengBonusHp'];
 
     return RunState(
       roomIndex: roomIndex,
@@ -412,6 +419,9 @@ class RunState {
           : null,
       sanctuaryHealed: rawSanctuaryHealed is bool ? rawSanctuaryHealed : false,
       pendingScrollUpgrade: rawPendingScroll is bool ? rawPendingScroll : false,
+      ginsengBonusHp: rawGinsengBonus is num
+          ? rawGinsengBonus.toInt().clamp(0, 9999)
+          : 0,
     );
   }
 }

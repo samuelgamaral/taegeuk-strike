@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:taegeuk_strike/core/constants.dart';
 import 'package:taegeuk_strike/models/belt_and_meta.dart';
 import 'package:taegeuk_strike/models/boon.dart';
+import 'package:taegeuk_strike/models/constellation_catalog.dart';
+import 'package:taegeuk_strike/models/constellation_tree.dart';
+import 'package:taegeuk_strike/models/hero_build.dart';
 import 'package:taegeuk_strike/models/run_state.dart';
 import 'package:taegeuk_strike/simulation/arena_geometry.dart';
 import 'package:taegeuk_strike/simulation/combat_engine.dart';
@@ -51,27 +54,18 @@ AttackSwingEvent _swing({
   );
 }
 
-MetaProgress _metaWithBelt(BeltRank belt, {int potenciaLevel = 0}) {
-  // Choose Altar upgrade levels that yield the exact desired BeltRank
-  // without altering Potência do Chute unless explicitly requested.
-  final upgrades = <AltarUpgradeId, int>{
-    AltarUpgradeId.potenciaDoChute: potenciaLevel,
-  };
-  var remaining = belt.minTotalRanks - potenciaLevel;
-  for (final id in [
-    AltarUpgradeId.vitalidade,
-    AltarUpgradeId.fluxoDeKi,
-    AltarUpgradeId.espiritoIndomavel,
-    AltarUpgradeId.passoDuplo,
-    AltarUpgradeId.potenciaDoChute,
-  ]) {
-    if (remaining <= 0) break;
-    final current = upgrades[id] ?? 0;
-    final take = min(id.maxLevel - current, remaining);
-    upgrades[id] = current + take;
-    remaining -= take;
-  }
-  return MetaProgress(upgrades: upgrades);
+MetaProgress _metaWithBelt(BeltRank belt) {
+  return MetaProgress(
+    unlockedNodeIds: {for (var i = 0; i <= belt.minTotalRanks; i++) i},
+  );
+}
+
+MetaProgress _metaWithClass(HeroClassId classId) {
+  final nodeId = ConstellationTree.instance.classNodeId(classId);
+  return MetaProgress(
+    unlockedNodeIds: {0, ?nodeId},
+    loadout: HeroLoadout(activeClassId: classId),
+  );
 }
 
 late CombatTarget _lastFuryTarget;
@@ -228,6 +222,13 @@ void main() {
       final redMeta = _metaWithBelt(BeltRank.red);
       final blackMeta = _metaWithBelt(BeltRank.black);
 
+      final whiteStats = ConstellationStatsResolver.resolve(whiteMeta);
+      final redStats = ConstellationStatsResolver.resolve(redMeta);
+      final blackStats = ConstellationStatsResolver.resolve(blackMeta);
+      expect(whiteMeta.beltRank, BeltRank.white);
+      expect(redMeta.beltRank, BeltRank.red);
+      expect(blackMeta.beltRank, BeltRank.black);
+
       final tWhite = CombatTarget(id: 'w', position: Vector2(20, 0), hp: 200);
       final tRed = CombatTarget(id: 'r', position: Vector2(20, 0), hp: 200);
       final tRedMiss = CombatTarget(
@@ -244,6 +245,7 @@ void main() {
         meta: whiteMeta,
         boons: const [],
         rng: _FixedRandom(0.0),
+        buildStats: const HeroBuildStats(critChance: 0.0),
       );
       final redCrit = engine.resolveMeleeHit(
         swing: _swing(),
@@ -252,6 +254,7 @@ void main() {
         meta: redMeta,
         boons: const [],
         rng: _FixedRandom(0.05),
+        buildStats: HeroBuildStats(critChance: BeltRank.red.critChance),
       );
       final redMiss = engine.resolveMeleeHit(
         swing: _swing(),
@@ -260,6 +263,7 @@ void main() {
         meta: redMeta,
         boons: const [],
         rng: _FixedRandom(0.15),
+        buildStats: HeroBuildStats(critChance: BeltRank.red.critChance),
       );
       final blackCrit = engine.resolveMeleeHit(
         swing: _swing(),
@@ -268,15 +272,24 @@ void main() {
         meta: blackMeta,
         boons: const [],
         rng: _FixedRandom(0.15),
+        buildStats: HeroBuildStats(
+          critChance: BeltRank.black.critChance,
+          damageMultiplier: 1.3,
+        ),
       );
 
+      expect(whiteStats.critChance, closeTo(0.0, 1e-6));
+      expect(redStats.critChance, greaterThanOrEqualTo(BeltRank.red.critChance));
+      expect(
+        blackStats.critChance,
+        greaterThanOrEqualTo(BeltRank.black.critChance),
+      );
       expect(whiteHit.isCrit, isFalse);
       expect(whiteHit.damage, 18);
       expect(redCrit.isCrit, isTrue);
       expect(redCrit.damage, 27);
       expect(redMiss.isCrit, isFalse);
       expect(redMiss.damage, 18);
-      expect(blackMeta.beltRank, BeltRank.black);
       expect(blackCrit.isCrit, isTrue);
       expect(blackCrit.damage, (18 * 1.3 * 1.5).round());
     });
@@ -375,8 +388,9 @@ void main() {
       expect(dummy.hp, 1);
     });
 
-    test('Potência do Chute scales melee and Ki base damage', () {
-      final meta = MetaProgress(upgrades: {AltarUpgradeId.potenciaDoChute: 3});
+    test('damageMultiplier scales melee and Ki base damage', () {
+      final meta = MetaProgress.initial();
+      const stats = HeroBuildStats(damageMultiplier: 1.3);
       final target = CombatTarget(id: 'e', position: Vector2(20, 0), hp: 200);
       final melee = engine.resolveMeleeHit(
         swing: _swing(),
@@ -385,6 +399,7 @@ void main() {
         meta: meta,
         boons: const [],
         rng: _FixedRandom(0.99),
+        buildStats: stats,
       );
       final ki = engine.resolveKiHit(
         target: target,
@@ -392,6 +407,7 @@ void main() {
         meta: meta,
         boons: const [],
         rng: _FixedRandom(0.99),
+        buildStats: stats,
       );
       expect(melee.damage, (18 * 1.3).round());
       expect(ki.damage, (20 * 1.3).round());
@@ -1188,6 +1204,323 @@ void main() {
         rng: _FixedRandom(0.99),
       );
       expect(r.triggeredEffects.where((e) => e.startsWith('fury_')), isEmpty);
+    });
+  });
+
+  group('v2.0 - class passives, dynamic shield cap, DR cap, ginsengBonusHp', () {
+    test('minRangeExclusive prevents double-hit in close range and hits outer wind cone', () {
+      final windSwing = AttackSwingEvent(
+        action: FighterAction.kick3,
+        origin: Vector2.zero(),
+        direction: Vector2(1, 0),
+        range: 48.0 + 14.0,
+        minRangeExclusive: 48.0,
+        arcRadians: 60.0 * pi / 180.0,
+        damageScale: 1.6 * 0.40,
+        knockback: 116.0,
+        breaksGuard: false,
+        isDashKick: false,
+        isCounterEmpowered: false,
+      );
+
+      final insidePrimary = CombatTarget(
+        id: 'close',
+        position: Vector2(40, 0),
+        radius: 12.0,
+        hp: 100,
+      ); // dist 40 <= 48 + 12
+      final exactBoundary = CombatTarget(
+        id: 'boundary',
+        position: Vector2(60, 0),
+        radius: 12.0,
+        hp: 100,
+      ); // dist 60 <= 48 + 12
+      final inWindBand = CombatTarget(
+        id: 'wind',
+        position: Vector2(68, 0),
+        radius: 12.0,
+        hp: 100,
+      ); // 60 < 68 <= 74
+      final outsideWind = CombatTarget(
+        id: 'far',
+        position: Vector2(78, 0),
+        radius: 12.0,
+        hp: 100,
+      ); // 78 > 74
+
+      expect(
+        CombatEngine.isTargetInSwingArc(
+          swing: windSwing,
+          target: insidePrimary,
+          boons: const [],
+        ),
+        isFalse,
+      );
+      expect(
+        CombatEngine.isTargetInSwingArc(
+          swing: windSwing,
+          target: exactBoundary,
+          boons: const [],
+        ),
+        isFalse,
+      );
+      expect(
+        CombatEngine.isTargetInSwingArc(
+          swing: windSwing,
+          target: inWindBand,
+          boons: const [],
+        ),
+        isTrue,
+      );
+      expect(
+        CombatEngine.isTargetInSwingArc(
+          swing: windSwing,
+          target: outsideWind,
+          boons: const [],
+        ),
+        isFalse,
+      );
+    });
+
+    test('lutadorTrovao dashKick arcs lightning on-hit to 1 nearest living target within 95px', () {
+      final meta = _metaWithClass(HeroClassId.lutadorTrovao);
+      const stats = HeroBuildStats(
+        activeClassId: HeroClassId.lutadorTrovao,
+        damageMultiplier: 1.2,
+        hasThunderDashArc: true,
+      );
+      final primary = CombatTarget(id: 'p', position: Vector2(20, 0), hp: 100);
+      final near = CombatTarget(id: 'n', position: Vector2(90, 0), hp: 100);
+      final secondNear = CombatTarget(
+        id: 'n2',
+        position: Vector2(105, 0),
+        hp: 100,
+      );
+      final far = CombatTarget(id: 'f', position: Vector2(130, 0), hp: 100);
+
+      final dashHit = engine.resolveMeleeHit(
+        swing: _swing(action: FighterAction.dashKick, isDashKick: true),
+        target: primary,
+        allTargets: [primary, near, secondNear, far],
+        meta: meta,
+        boons: const [],
+        rng: _FixedRandom(0.99),
+        buildStats: stats,
+      );
+
+      final expectedArc = (CombatEngine.baseKickDamage * 0.50 * 1.2).round();
+      expect(dashHit.triggeredEffects, contains('lutadorTrovaoArc'));
+      expect(dashHit.chainHits, hasLength(1));
+      expect(dashHit.chainHits.single.targetId, 'n');
+      expect(dashHit.chainHits.single.damage, expectedArc);
+      expect(near.hp, 100 - expectedArc);
+      expect(secondNear.hp, 100);
+      expect(far.hp, 100);
+
+      // Non-dashKick does not trigger thunder arc.
+      final normalHit = engine.resolveMeleeHit(
+        swing: _swing(action: FighterAction.kick1, isDashKick: false),
+        target: primary,
+        allTargets: [primary, near],
+        meta: meta,
+        boons: const [],
+        rng: _FixedRandom(0.99),
+        buildStats: stats,
+      );
+      expect(normalHit.chainHits, isEmpty);
+      expect(normalHit.triggeredEffects, isNot(contains('lutadorTrovaoArc')));
+
+      // No target in 95px -> no arc.
+      final soloHit = engine.resolveMeleeHit(
+        swing: _swing(action: FighterAction.dashKick, isDashKick: true),
+        target: primary,
+        allTargets: [primary, far],
+        meta: meta,
+        boons: const [],
+        rng: _FixedRandom(0.99),
+        buildStats: stats,
+      );
+      expect(soloHit.chainHits, isEmpty);
+      expect(soloHit.triggeredEffects, isNot(contains('lutadorTrovaoArc')));
+    });
+
+    test('invocadorKi boosts Ki damage +30% and triggerBoonAoE: false skips Ki boon AoE/bounces', () {
+      final meta = _metaWithClass(HeroClassId.invocadorKi);
+      final target = CombatTarget(id: 't1', position: Vector2(50, 0), hp: 200);
+      final neighbor = CombatTarget(id: 't2', position: Vector2(80, 0), hp: 200);
+      const boons = [
+        EquippedBoon(id: BoonId.kihapTempestuoso, rarity: BoonRarity.common),
+        EquippedBoon(id: BoonId.ondaDeLotus, rarity: BoonRarity.common),
+      ];
+
+      final firstHit = engine.resolveKiHit(
+        target: target,
+        allTargets: [target, neighbor],
+        meta: meta,
+        boons: boons,
+        rng: _FixedRandom(0.99),
+        triggerBoonAoE: true,
+      );
+      expect(firstHit.damage, (CombatEngine.baseKiDamage * 1.30).round());
+      expect(firstHit.triggeredEffects, contains('kihapTempestuoso'));
+      expect(firstHit.triggeredEffects, contains('ondaDeLotus'));
+      expect(firstHit.chainHits, isNotEmpty);
+
+      final target2 = CombatTarget(id: 't3', position: Vector2(50, 0), hp: 200);
+      final neighbor2 = CombatTarget(
+        id: 't4',
+        position: Vector2(80, 0),
+        hp: 200,
+      );
+      final piercedHit = engine.resolveKiHit(
+        target: target2,
+        allTargets: [target2, neighbor2],
+        meta: meta,
+        boons: boons,
+        rng: _FixedRandom(0.99),
+        triggerBoonAoE: false,
+      );
+      expect(piercedHit.damage, (CombatEngine.baseKiDamage * 1.30).round());
+      expect(piercedHit.triggeredEffects, contains('kiMarkApplied'));
+      expect(piercedHit.triggeredEffects, isNot(contains('kihapTempestuoso')));
+      expect(piercedHit.triggeredEffects, isNot(contains('ondaDeLotus')));
+      expect(piercedHit.chainHits, isEmpty);
+      expect(neighbor2.hp, 200);
+    });
+
+    test('mongeBastao deals +25% Special damage only while frontal shield is active', () {
+      final meta = _metaWithClass(HeroClassId.mongeBastao);
+      final shielded = CombatTarget(
+        id: 'm1',
+        position: Vector2(30, 0),
+        facing: Vector2(-1, 0),
+        hasFrontalShield: true,
+        shieldBrokenTimer: 0.0,
+        hp: 200,
+      );
+      final broken = CombatTarget(
+        id: 'm2',
+        position: Vector2(30, 0),
+        facing: Vector2(-1, 0),
+        hasFrontalShield: true,
+        shieldBrokenTimer: 1.5,
+        hp: 200,
+      );
+
+      final activeGuardHit = engine.resolveMeleeHit(
+        swing: _swing(
+          action: FighterAction.special,
+          damageScale: 1.8,
+          breaksGuard: true,
+        ),
+        target: shielded,
+        allTargets: [shielded],
+        meta: meta,
+        boons: const [],
+        rng: _FixedRandom(0.99),
+      );
+      expect(activeGuardHit.guardBroken, isTrue);
+      expect(activeGuardHit.triggeredEffects, contains('mongeBastaoGuardBonus'));
+      expect(activeGuardHit.damage, (18.0 * 1.8 * 1.25).round());
+
+      final brokenGuardHit = engine.resolveMeleeHit(
+        swing: _swing(
+          action: FighterAction.special,
+          damageScale: 1.8,
+          breaksGuard: true,
+        ),
+        target: broken,
+        allTargets: [broken],
+        meta: meta,
+        boons: const [],
+        rng: _FixedRandom(0.99),
+      );
+      expect(brokenGuardHit.guardBroken, isFalse);
+      expect(
+        brokenGuardHit.triggeredEffects,
+        isNot(contains('mongeBastaoGuardBonus')),
+      );
+      expect(brokenGuardHit.damage, (18.0 * 1.8).round());
+    });
+
+    test('Muralha de Jade uses dynamic ceiling with guardiaoFerro and global 80 cap', () {
+      final ironMeta = _metaWithClass(HeroClassId.guardiaoFerro);
+      const jadeBoons = [
+        EquippedBoon(id: BoonId.muralhaDeJade, rarity: BoonRarity.common),
+      ];
+
+      final d1 = engine.onDashStart(
+        origin: Vector2.zero(),
+        allTargets: const [],
+        boons: jadeBoons,
+        currentShield: 20,
+        meta: ironMeta,
+      );
+      expect(d1.shieldGranted, 15);
+      expect(d1.newShield, 35);
+      expect(engine.roomJadeShieldGranted, 15);
+
+      final d2 = engine.onDashStart(
+        origin: Vector2.zero(),
+        allTargets: const [],
+        boons: jadeBoons,
+        currentShield: d1.newShield,
+        meta: ironMeta,
+      );
+      expect(d2.shieldGranted, 5);
+      expect(d2.newShield, 40);
+      expect(engine.roomJadeShieldGranted, 20);
+
+      // Global max cap of 80 even with startingShield == 60.
+      engine.resetRoomState();
+      final dHigh = engine.onDashStart(
+        origin: Vector2.zero(),
+        allTargets: const [],
+        boons: jadeBoons,
+        currentShield: 72,
+        buildStats: const HeroBuildStats(startingShield: 60),
+      );
+      expect(dHigh.shieldGranted, 8);
+      expect(dHigh.newShield, GameConstants.maxTotalShieldCap);
+    });
+
+    test('guardiaoFerro HP/DR and computePlayerDamageTaken hard-cap DR at 0.60', () {
+      final ironMeta = _metaWithClass(HeroClassId.guardiaoFerro);
+      expect(
+        CombatEngine.computeMaxHp(meta: ironMeta, boons: const []),
+        135,
+      );
+
+      final withFonteAndGinseng = CombatEngine.computeMaxHp(
+        meta: ironMeta,
+        boons: const [
+          EquippedBoon(id: BoonId.fonteDaMontanha, rarity: BoonRarity.common),
+        ],
+        ginsengBonusHp: 25,
+      );
+      expect(withFonteAndGinseng, (135 * 1.15).round() + 25);
+
+      // guardiaoFerro (0.15) + Postura Inabalável (0.15) = 0.30 DR.
+      final ironTaken = engine.computePlayerDamageTaken(
+        rawDamage: 100,
+        currentShield: 0,
+        boons: const [
+          EquippedBoon(id: BoonId.posturaInabalavel, rarity: BoonRarity.common),
+        ],
+        meta: ironMeta,
+      );
+      expect(ironTaken.hpDamage, 70);
+
+      // Hard cap 0.60 even if buildStats DR (0.55) + Postura (0.15) = 0.70.
+      final cappedTaken = engine.computePlayerDamageTaken(
+        rawDamage: 100,
+        currentShield: 0,
+        boons: const [
+          EquippedBoon(id: BoonId.posturaInabalavel, rarity: BoonRarity.common),
+        ],
+        buildStats: const HeroBuildStats(damageReduction: 0.55),
+      );
+      expect(cappedTaken.hpDamage, 40);
     });
   });
 }
