@@ -1,0 +1,90 @@
+name: Build and Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze & Test
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build Android Release APK
+        run: flutter build apk --release
+
+      - name: Prepare Release APK
+        id: prep
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          APK_NAME="taegeuk-strike-${TAG}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "${APK_NAME}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          ls -lh "${APK_NAME}"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.prep.outputs.tag }}
+          APK_NAME: ${{ steps.prep.outputs.apk_name }}
+        run: |
+          cat <<'EOF' > release-notes.md
+          Primeira versão jogável de **Taegeuk Strike**, roguelite de ação 2.5D com temática de Taekwondo e estética coreana (Flutter + Flame).
+
+          ### Como instalar no Android
+          1. Baixe o arquivo APK abaixo (APK universal: `arm64-v8a`, `armeabi-v7a`, `x86_64` — Android 7.0+ / API 24+, targetSdk 35).
+          2. Abra o arquivo no celular e permita instalação de fontes desconhecidas se solicitado.
+          3. Como esta build inicial é assinada com chave de desenvolvimento (debug key), o Google Play Protect pode exibir um aviso na primeira instalação — confirme para prosseguir.
+
+          ### Destaques
+          - Movimentação fluida e responsiva com joystick flutuante, controles multi-toque em paisagem, dash com recarga, esquiva perfeita e deslize em paredes.
+          - 9 salas em 3 atos coreanos (**Pátio Hanok**, **Floresta de Bambu**, **Templo da Montanha**) + **Dojang** como hub jogável (Altar, Recordes, Boneco de Treino e Portal).
+          - 16 Bênçãos (Boons) divididas em 4 Trigramas (*Geon*, *Ri*, *Gam*, *Gon*), incluindo efeito elemental na **Fúria Taegeuk**.
+          - 5 trilhas de melhoria no Altar, 6 faixas automáticas e salvamento automático a cada troca de sala.
+          - Sprites pixel-art e trilha/efeitos sonoros retrô empacotados offline.
+          EOF
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${APK_NAME}" --clobber
+          else
+            gh release create "${TAG}" "${APK_NAME}" \
+              --title "Taegeuk Strike ${TAG}" \
+              --notes-file release-notes.md
+          fi
