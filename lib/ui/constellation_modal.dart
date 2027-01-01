@@ -12,7 +12,11 @@ import 'hero_visual_preview.dart';
 enum _ConstellationFilter { all, available, classes, weapons, armors, visuals }
 
 class _UnlockBurst {
-  _UnlockBurst({required this.worldPos, required this.color, required this.grand});
+  _UnlockBurst({
+    required this.worldPos,
+    required this.color,
+    required this.grand,
+  });
 
   final Offset worldPos;
   final Color color;
@@ -255,27 +259,29 @@ class ConstellationModalState extends State<ConstellationModal>
                                 );
                               });
                             },
-                            child: AnimatedBuilder(
-                              animation: _pulseController,
-                              builder: (context, _) {
-                                return CustomPaint(
-                                  size: canvasSize,
-                                  painter: _ConstellationPainter(
-                                    tree: _tree,
-                                    unlocked: unlocked,
-                                    selectedNodeId: _selectedNodeId,
-                                    bfsPath: bfsPath,
-                                    filterActive:
-                                        _filter != _ConstellationFilter.all,
-                                    matchesFilter: (n) =>
-                                        _matchesFilter(n, unlocked),
-                                    zoom: _zoom,
-                                    pan: _pan,
-                                    animTime: _pulseController.value * 4.0,
-                                    bursts: _bursts,
-                                  ),
-                                );
-                              },
+                            child: ClipRect(
+                              child: AnimatedBuilder(
+                                animation: _pulseController,
+                                builder: (context, _) {
+                                  return CustomPaint(
+                                    size: canvasSize,
+                                    painter: _ConstellationPainter(
+                                      tree: _tree,
+                                      unlocked: unlocked,
+                                      selectedNodeId: _selectedNodeId,
+                                      bfsPath: bfsPath,
+                                      filterActive:
+                                          _filter != _ConstellationFilter.all,
+                                      matchesFilter: (n) =>
+                                          _matchesFilter(n, unlocked),
+                                      zoom: _zoom,
+                                      pan: _pan,
+                                      animTime: _pulseController.value * 4.0,
+                                      bursts: _bursts,
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
                           ),
 
@@ -283,7 +289,11 @@ class ConstellationModalState extends State<ConstellationModal>
                           Positioned(
                             left: 8,
                             bottom: 8,
-                            right: inspectorVisible ? _inspectorWidth + 124 : 124,
+                            right: _showAppearance
+                                ? min(304.0, canvasSize.width - 16) + 12 + 114
+                                : (inspectorVisible
+                                      ? _inspectorWidth + 124
+                                      : 124),
                             child: SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
                               child: Row(
@@ -325,7 +335,11 @@ class ConstellationModalState extends State<ConstellationModal>
 
                           // Bottom-right zoom controls.
                           Positioned(
-                            right: inspectorVisible ? _inspectorWidth + 12 : 10,
+                            right: _showAppearance
+                                ? min(304.0, canvasSize.width - 16) + 12
+                                : (inspectorVisible
+                                      ? _inspectorWidth + 12
+                                      : 10),
                             bottom: 8,
                             child: _buildZoomControls(),
                           ),
@@ -337,7 +351,11 @@ class ConstellationModalState extends State<ConstellationModal>
                               right: 8,
                               bottom: 8,
                               width: _inspectorWidth,
-                              child: _buildInspector(selectedNode, meta, bfsPath),
+                              child: _buildInspector(
+                                selectedNode,
+                                meta,
+                                bfsPath,
+                              ),
                             ),
 
                           // Aparência & Classes drawer.
@@ -525,7 +543,10 @@ class ConstellationModalState extends State<ConstellationModal>
           decoration: BoxDecoration(
             color: const Color(0xCC0D1220),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: color.withValues(alpha: 0.75), width: 1.2),
+            border: Border.all(
+              color: color.withValues(alpha: 0.75),
+              width: 1.2,
+            ),
           ),
           child: Icon(icon, size: 17, color: color),
         ),
@@ -635,7 +656,9 @@ class ConstellationModalState extends State<ConstellationModal>
     final relic = isRelic ? ConstellationCatalog.relicById(node.gearId) : null;
     final previewLoadout = isClass && node.classId != null
         ? meta.loadout.copyWith(activeClassId: node.classId)
-        : (relic != null ? meta.loadout.withSlot(relic.slot, relic.id) : meta.loadout);
+        : (relic != null
+              ? meta.loadout.withSlot(relic.slot, relic.id)
+              : meta.loadout);
 
     final isEquipped =
         (isClass && meta.loadout.activeClassId == node.classId) ||
@@ -724,7 +747,9 @@ class ConstellationModalState extends State<ConstellationModal>
                     Text(
                       'Atributos ativos somente quando equipado.',
                       style: TextStyle(
-                        color: GameConstants.imperialGold.withValues(alpha: 0.9),
+                        color: GameConstants.imperialGold.withValues(
+                          alpha: 0.9,
+                        ),
                         fontSize: 9,
                         fontStyle: FontStyle.italic,
                       ),
@@ -754,7 +779,10 @@ class ConstellationModalState extends State<ConstellationModal>
               ),
               child: Text(
                 isEquipped ? 'Equipado' : 'Equipar',
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             )
           else if (unlocked)
@@ -792,7 +820,10 @@ class ConstellationModalState extends State<ConstellationModal>
               ),
               child: Text(
                 'Desbloquear (${node.cost})',
-                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900),
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             )
           else if (bfsPath.isNotEmpty)
@@ -813,7 +844,10 @@ class ConstellationModalState extends State<ConstellationModal>
               child: Text(
                 'Comprar Caminho (${bfsPath.length} · $pathCost)',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 9.8, fontWeight: FontWeight.w900),
+                style: const TextStyle(
+                  fontSize: 9.8,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             ),
         ],
@@ -822,11 +856,13 @@ class ConstellationModalState extends State<ConstellationModal>
   }
 
   Widget _buildAppearanceDrawer(MetaProgress meta) {
-    final unlockedClasses = HeroClassId.values.where((c) {
-      if (c == HeroClassId.aprendiz) return true;
-      final id = _tree.classNodeId(c);
-      return id != null && meta.unlockedNodeIds.contains(id);
-    }).toList(growable: false);
+    final unlockedClasses = HeroClassId.values
+        .where((c) {
+          if (c == HeroClassId.aprendiz) return true;
+          final id = _tree.classNodeId(c);
+          return id != null && meta.unlockedNodeIds.contains(id);
+        })
+        .toList(growable: false);
 
     return Container(
       padding: const EdgeInsets.all(10),
@@ -881,7 +917,8 @@ class ConstellationModalState extends State<ConstellationModal>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      ConstellationCatalog.classById(meta.loadout.activeClassId).name,
+                      ConstellationCatalog.classById(meta.loadout.activeClassId)
+                          .name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -894,9 +931,13 @@ class ConstellationModalState extends State<ConstellationModal>
                     Row(
                       children: [
                         Expanded(
-                          child: _poseToggleBtn('Parado', !_previewKickPose, () {
-                            setState(() => _previewKickPose = false);
-                          }),
+                          child: _poseToggleBtn(
+                            'Parado',
+                            !_previewKickPose,
+                            () {
+                              setState(() => _previewKickPose = false);
+                            },
+                          ),
                         ),
                         const SizedBox(width: 4),
                         Expanded(
@@ -943,11 +984,13 @@ class ConstellationModalState extends State<ConstellationModal>
   }
 
   Widget _buildRelicSlotChips(MetaProgress meta, GearSlot slot) {
-    final unlockedRelics = ConstellationCatalog.relics.where((r) {
-      if (r.slot != slot) return false;
-      final nodeId = _tree.relicNodeId(r.id);
-      return nodeId != null && meta.unlockedNodeIds.contains(nodeId);
-    }).toList(growable: false);
+    final unlockedRelics = ConstellationCatalog.relics
+        .where((r) {
+          if (r.slot != slot) return false;
+          final nodeId = _tree.relicNodeId(r.id);
+          return nodeId != null && meta.unlockedNodeIds.contains(nodeId);
+        })
+        .toList(growable: false);
 
     final equipped = meta.loadout.relicIdFor(slot);
     return Wrap(
@@ -1005,7 +1048,9 @@ class ConstellationModalState extends State<ConstellationModal>
         child: Text(
           label,
           style: TextStyle(
-            color: active ? GameConstants.imperialGold : GameConstants.dobokWhite,
+            color: active
+                ? GameConstants.imperialGold
+                : GameConstants.dobokWhite,
             fontSize: 9.5,
             fontWeight: FontWeight.w800,
           ),
@@ -1089,7 +1134,8 @@ class ConstellationModalState extends State<ConstellationModal>
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => setState(() => _showRespecConfirm = false),
+                      onPressed: () =>
+                          setState(() => _showRespecConfirm = false),
                       child: const Text('Cancelar'),
                     ),
                   ),
@@ -1194,7 +1240,9 @@ class _ConstellationPainter extends CustomPainter {
       ..color = GameConstants.imperialGold.withValues(alpha: 0.78)
       ..strokeWidth = isMacroLod ? 3.4 : 2.6;
     final pathEdgePaint = Paint()
-      ..color = GameConstants.imperialGold.withValues(alpha: 0.65 + 0.35 * pulse)
+      ..color = GameConstants.imperialGold.withValues(
+        alpha: 0.65 + 0.35 * pulse,
+      )
       ..strokeWidth = 4.2;
 
     // 1. Viewport-culled edges.
@@ -1247,17 +1295,23 @@ class _ConstellationPainter extends CustomPainter {
       final radius = isMacroLod ? max(baseR, 8.5) : baseR;
 
       // Halo glow for special/unlocked/filtered/selected nodes.
-      if (!isMacroLod || isSelected || isMatch || inPath ||
+      if (!isMacroLod ||
+          isSelected ||
+          isMatch ||
+          inPath ||
           node.kind == ConstellationNodeKind.classUnlock) {
         if (isSelected || inPath || isMatch) {
           canvas.drawCircle(
             p,
             radius + 5.5 + 3.0 * pulse,
             Paint()
-              ..color = (isSelected
-                      ? Colors.white
-                      : (inPath ? GameConstants.imperialGold : node.sector.accentColor))
-                  .withValues(alpha: 0.28 + 0.22 * pulse),
+              ..color =
+                  (isSelected
+                          ? Colors.white
+                          : (inPath
+                                ? GameConstants.imperialGold
+                                : node.sector.accentColor))
+                      .withValues(alpha: 0.28 + 0.22 * pulse),
           );
         } else if (isUnlocked) {
           canvas.drawCircle(
@@ -1316,7 +1370,9 @@ class _ConstellationPainter extends CustomPainter {
           text: TextSpan(
             text: label,
             style: TextStyle(
-              color: isUnlocked ? GameConstants.inkBlack : GameConstants.dobokWhite,
+              color: isUnlocked
+                  ? GameConstants.inkBlack
+                  : GameConstants.dobokWhite,
               fontSize: node.kind == ConstellationNodeKind.minor ? 7.5 : 10.5,
               fontWeight: FontWeight.w900,
             ),
@@ -1346,7 +1402,8 @@ class _ConstellationPainter extends CustomPainter {
         canvas.drawCircle(
           burst.worldPos + Offset(cos(a) * dist, sin(a) * dist),
           (burst.grand ? 4.0 : 2.5) * (1.0 - t),
-          Paint()..color = GameConstants.imperialGold.withValues(alpha: 1.0 - t),
+          Paint()
+            ..color = GameConstants.imperialGold.withValues(alpha: 1.0 - t),
         );
       }
     }
