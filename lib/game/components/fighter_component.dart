@@ -2,28 +2,31 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:flame/components.dart';
-import 'package:flame/extensions.dart';
 
 import '../../core/constants.dart';
 import '../../models/belt_and_meta.dart';
+import '../../models/hero_build.dart';
 import '../../simulation/movement_controller.dart';
 import 'arena_renderer.dart';
+import 'hero_visual_composer.dart';
 
-/// Y-sorted pixel-art renderer for the Taekwondo fighter, including dash
-/// afterimages, the dynamic `hero_belt_overlay.png` modulated by [BeltRank],
-/// Jade Shield aura, Perfect Dodge counter ring, and hurt-flash feedback.
+/// Y-sorted pixel-art renderer for the Taekwondo fighter, composing all 9
+/// visual layers (aura, back, base, armor, belt, headgear, weapon, front aura,
+/// hit-flash) via [HeroVisualComposer].
 class FighterComponent extends PositionComponent {
   FighterComponent({
     required this.controller,
     required this.atlas,
     required this.getBeltRank,
     required this.getShield,
+    this.getLoadout,
   });
 
   final MovementController controller;
   final PixelAtlas? atlas;
   final BeltRank Function() getBeltRank;
   final int Function() getShield;
+  final HeroLoadout Function()? getLoadout;
 
   double _animTime = 0.0;
   double _hitFlashTimer = 0.0;
@@ -46,6 +49,7 @@ class FighterComponent extends PositionComponent {
     super.render(canvas);
     final beltRank = getBeltRank();
     final shield = getShield();
+    final loadout = getLoadout?.call() ?? HeroLoadout.initial();
     final facingLeft = controller.facing.x < -0.05;
 
     // 1. Dash afterimages drawn in local coordinates relative to current pos.
@@ -55,11 +59,11 @@ class FighterComponent extends PositionComponent {
         0.0,
         1.0,
       );
-      final ghostTint = ghost.golden
-          ? GameConstants.imperialGold
-          : (ghost.facing.x >= 0
-                ? GameConstants.taegeukCrimson
-                : GameConstants.royalBlue);
+      final ghostTint = HeroVisualComposer.dashGhostTintFor(
+        loadout,
+        ghost.golden ? BeltRank.black : beltRank,
+        ghost.facing.x >= 0,
+      );
       final localPos = ghost.position - position;
       if (dashFrame != null) {
         dashFrame.draw(
@@ -108,10 +112,8 @@ class FighterComponent extends PositionComponent {
       );
     }
 
-    // 4. Resolve active animation frame from `hero_sheet.png`.
+    // 4. Composite all 9 pixel-aligned hero layers.
     final frameKey = _selectFrameKey();
-    final heroFrame = atlas?.heroFrame(frameKey);
-    final beltFrame = atlas?.beltFrame(frameKey);
     final invulnBlink =
         controller.isInvulnerable &&
         controller.action != FighterAction.dash &&
@@ -119,30 +121,17 @@ class FighterComponent extends PositionComponent {
         ((_animTime * 24).floor().isEven);
     final opacity = invulnBlink ? 0.52 : 1.0;
 
-    if (heroFrame != null) {
-      heroFrame.draw(
-        canvas,
-        Vector2.zero(),
-        flipX: facingLeft,
-        opacity: opacity,
-        tint: _hitFlashTimer > 0.0 ? GameConstants.dobokWhite : null,
-        tintBlendMode: BlendMode.srcATop,
-      );
-
-      // 5. Dynamic Belt color overlay tinted strictly via BlendMode.modulate.
-      if (beltFrame != null && _hitFlashTimer <= 0.0) {
-        beltFrame.draw(
-          canvas,
-          Vector2.zero(),
-          flipX: facingLeft,
-          opacity: opacity,
-          tint: beltRank.beltColor,
-          tintBlendMode: BlendMode.modulate,
-        );
-      }
-    } else {
-      _drawFallbackHero(canvas, beltRank.beltColor, opacity);
-    }
+    HeroVisualComposer.paintHero(
+      canvas: canvas,
+      poseKey: frameKey,
+      loadout: loadout,
+      beltRank: beltRank,
+      atlas: atlas,
+      flipX: facingLeft,
+      opacity: opacity,
+      hitFlash: _hitFlashTimer > 0.0,
+      animTime: _animTime,
+    );
   }
 
   String _selectFrameKey() {
@@ -173,16 +162,5 @@ class FighterComponent extends PositionComponent {
       case FighterAction.fury:
         return 'fury';
     }
-  }
-
-  void _drawFallbackHero(Canvas canvas, Color beltColor, double opacity) {
-    canvas.drawRect(
-      const Rect.fromLTWH(-7, -24, 14, 24),
-      Paint()..color = GameConstants.dobokWhite.withValues(alpha: opacity),
-    );
-    canvas.drawRect(
-      const Rect.fromLTWH(-8, -11, 16, 4),
-      Paint()..color = beltColor.withValues(alpha: opacity),
-    );
   }
 }
