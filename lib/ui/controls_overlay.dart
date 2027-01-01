@@ -39,14 +39,6 @@ class _ControlsOverlayState extends State<ControlsOverlay>
   bool _hasDraggedPastMax = false;
   Vector2 _currentStick = Vector2.zero();
 
-  // Independent pointer IDs for every right-hand action button.
-  int? _kickPointerId;
-  int? _dashPointerId;
-  int? _specialPointerId;
-  int? _kiPointerId;
-  int? _furyPointerId;
-  int? _interactPointerId;
-
   late final AnimationController _furyPulseController;
 
   @override
@@ -62,12 +54,6 @@ class _ControlsOverlayState extends State<ControlsOverlay>
   @override
   void didUpdateWidget(covariant ControlsOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.hud.furyGauge < 100.0 && _furyPointerId != null) {
-      _furyPointerId = null;
-    }
-    if (widget.hud.interactPrompt == null && _interactPointerId != null) {
-      _interactPointerId = null;
-    }
     if ((oldWidget.hud.furyGauge >= 100.0) != (widget.hud.furyGauge >= 100.0)) {
       _syncFuryPulse();
     }
@@ -176,11 +162,6 @@ class _ControlsOverlayState extends State<ControlsOverlay>
     widget.game.setMoveVector(Vector2.zero());
   }
 
-  void _safeSetState(VoidCallback fn) {
-    if (!mounted) return;
-    setState(fn);
-  }
-
   Offset _clampVisualAnchor(Offset raw, Size zoneSize) {
     const pad = _maxRadius + 8.0;
     final maxX = math.max(pad, zoneSize.width - pad);
@@ -264,17 +245,11 @@ class _ControlsOverlayState extends State<ControlsOverlay>
                         bottom: 188,
                         child: _IsolatedPointerTarget(
                           key: const Key('btn_interact'),
-                          activePointerId: _interactPointerId,
-                          onDown: (id) {
-                            if (!mounted) return;
-                            _safeSetState(() => _interactPointerId = id);
-                            widget.game.pressInteract();
-                          },
-                          onRelease: () =>
-                              _safeSetState(() => _interactPointerId = null),
-                          child: _InteractPill(
+                          onDown: (_) => widget.game.pressInteract(),
+                          onRelease: () {},
+                          builder: (context, pressed) => _InteractPill(
                             label: hud.interactPrompt!,
-                            pressed: _interactPointerId != null,
+                            pressed: pressed,
                           ),
                         ),
                       ),
@@ -295,22 +270,16 @@ class _ControlsOverlayState extends State<ControlsOverlay>
                           },
                           child: _IsolatedPointerTarget(
                             key: const Key('btn_fury'),
-                            activePointerId: _furyPointerId,
-                            onDown: (id) {
-                              if (!mounted) return;
-                              _safeSetState(() => _furyPointerId = id);
-                              widget.game.pressFury();
-                            },
-                            onRelease: () =>
-                                _safeSetState(() => _furyPointerId = null),
-                            child: _RoundActionButton(
+                            onDown: (_) => widget.game.pressFury(),
+                            onRelease: () {},
+                            builder: (context, pressed) => _RoundActionButton(
                               size: 56,
                               label: 'FÚRIA',
                               icon: Icons.whatshot_rounded,
                               fillColor: GameConstants.taegeukCrimson,
                               borderColor: GameConstants.imperialGold,
                               glowColor: GameConstants.imperialGold,
-                              pressed: _furyPointerId != null,
+                              pressed: pressed,
                             ),
                           ),
                         ),
@@ -322,15 +291,9 @@ class _ControlsOverlayState extends State<ControlsOverlay>
                       bottom: 116,
                       child: _IsolatedPointerTarget(
                         key: const Key('btn_ki'),
-                        activePointerId: _kiPointerId,
-                        onDown: (id) {
-                          if (!mounted) return;
-                          _safeSetState(() => _kiPointerId = id);
-                          widget.game.pressKi();
-                        },
-                        onRelease: () =>
-                            _safeSetState(() => _kiPointerId = null),
-                        child: _RoundActionButton(
+                        onDown: (_) => widget.game.pressKi(),
+                        onRelease: () {},
+                        builder: (context, pressed) => _RoundActionButton(
                           size: 56,
                           label: 'KI',
                           icon: Icons.blur_circular_rounded,
@@ -343,7 +306,7 @@ class _ControlsOverlayState extends State<ControlsOverlay>
                           glowColor: hud.kiCharges > 0
                               ? GameConstants.dancheongJade
                               : null,
-                          pressed: _kiPointerId != null,
+                          pressed: pressed,
                           dimmed: hud.kiCharges <= 0,
                           cooldownRatio: hud.kiCharges < hud.maxKiCharges
                               ? (1.0 - hud.kiRechargeProgress).clamp(0.0, 1.0)
@@ -361,15 +324,9 @@ class _ControlsOverlayState extends State<ControlsOverlay>
                       bottom: 92,
                       child: _IsolatedPointerTarget(
                         key: const Key('btn_special'),
-                        activePointerId: _specialPointerId,
-                        onDown: (id) {
-                          if (!mounted) return;
-                          _safeSetState(() => _specialPointerId = id);
-                          widget.game.pressSpecial();
-                        },
-                        onRelease: () =>
-                            _safeSetState(() => _specialPointerId = null),
-                        child: _RoundActionButton(
+                        onDown: (_) => widget.game.pressSpecial(),
+                        onRelease: () {},
+                        builder: (context, pressed) => _RoundActionButton(
                           size: 60,
                           label: hud.specialCooldown > 0.05
                               ? hud.specialCooldown.toStringAsFixed(1)
@@ -386,7 +343,7 @@ class _ControlsOverlayState extends State<ControlsOverlay>
                           glowColor: specialRatio == 0.0
                               ? GameConstants.imperialGold
                               : null,
-                          pressed: _specialPointerId != null,
+                          pressed: pressed,
                           dimmed: specialRatio > 0.0,
                           cooldownRatio: specialRatio,
                         ),
@@ -399,15 +356,9 @@ class _ControlsOverlayState extends State<ControlsOverlay>
                       bottom: 14,
                       child: _IsolatedPointerTarget(
                         key: const Key('btn_dash'),
-                        activePointerId: _dashPointerId,
-                        onDown: (id) {
-                          if (!mounted) return;
-                          _safeSetState(() => _dashPointerId = id);
-                          widget.game.pressDash();
-                        },
-                        onRelease: () =>
-                            _safeSetState(() => _dashPointerId = null),
-                        child: _RoundActionButton(
+                        onDown: (_) => widget.game.pressDash(),
+                        onRelease: () {},
+                        builder: (context, pressed) => _RoundActionButton(
                           size: 60,
                           label: 'DASH',
                           icon: Icons.double_arrow_rounded,
@@ -418,7 +369,7 @@ class _ControlsOverlayState extends State<ControlsOverlay>
                           glowColor: hud.dashCharges > 0
                               ? const Color(0xFF4C96FF)
                               : null,
-                          pressed: _dashPointerId != null,
+                          pressed: pressed,
                           dimmed: hud.dashCharges <= 0,
                           cooldownRatio: hud.dashCharges < hud.maxDashCharges
                               ? (1.0 - hud.dashRechargeProgress).clamp(0.0, 1.0)
@@ -436,19 +387,12 @@ class _ControlsOverlayState extends State<ControlsOverlay>
                       bottom: 16,
                       child: _IsolatedPointerTarget(
                         key: const Key('btn_kick'),
-                        activePointerId: _kickPointerId,
-                        onDown: (id) {
-                          if (!mounted) return;
-                          _safeSetState(() => _kickPointerId = id);
+                        onDown: (_) {
                           widget.game.pressKick();
                           widget.game.setKickHeld(true);
                         },
-                        onRelease: () {
-                          if (!mounted) return;
-                          _safeSetState(() => _kickPointerId = null);
-                          widget.game.setKickHeld(false);
-                        },
-                        child: _RoundActionButton(
+                        onRelease: () => widget.game.setKickHeld(false),
+                        builder: (context, pressed) => _RoundActionButton(
                           size: 82,
                           label: hud.isCounterReady ? 'CONTRA!' : 'CHUTE',
                           icon: Icons.sports_martial_arts_rounded,
@@ -459,7 +403,7 @@ class _ControlsOverlayState extends State<ControlsOverlay>
                           glowColor: hud.isCounterReady
                               ? GameConstants.imperialGold
                               : GameConstants.taegeukCrimson,
-                          pressed: _kickPointerId != null,
+                          pressed: pressed,
                           isPrimary: true,
                         ),
                       ),
@@ -475,39 +419,60 @@ class _ControlsOverlayState extends State<ControlsOverlay>
   }
 }
 
-class _IsolatedPointerTarget extends StatelessWidget {
+class _IsolatedPointerTarget extends StatefulWidget {
   const _IsolatedPointerTarget({
     super.key,
-    required this.activePointerId,
     required this.onDown,
     required this.onRelease,
-    required this.child,
+    required this.builder,
   });
 
-  final int? activePointerId;
   final ValueChanged<int> onDown;
   final VoidCallback onRelease;
-  final Widget child;
+  final Widget Function(BuildContext context, bool pressed) builder;
+
+  @override
+  State<_IsolatedPointerTarget> createState() => _IsolatedPointerTargetState();
+}
+
+class _IsolatedPointerTargetState extends State<_IsolatedPointerTarget> {
+  int? _activePointerId;
+
+  void _handleDown(PointerDownEvent event) {
+    if (_activePointerId != null) return;
+    _activePointerId = event.pointer;
+    if (mounted) {
+      setState(() {});
+    }
+    widget.onDown(event.pointer);
+  }
+
+  void _handleRelease(PointerEvent event) {
+    if (event.pointer != _activePointerId) return;
+    _activePointerId = null;
+    if (mounted) {
+      setState(() {});
+    }
+    widget.onRelease();
+  }
+
+  @override
+  void dispose() {
+    if (_activePointerId != null) {
+      _activePointerId = null;
+      widget.onRelease();
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Listener(
       behavior: HitTestBehavior.opaque,
-      onPointerDown: (event) {
-        if (activePointerId != null) return;
-        onDown(event.pointer);
-      },
-      onPointerUp: (event) {
-        if (event.pointer == activePointerId) {
-          onRelease();
-        }
-      },
-      onPointerCancel: (event) {
-        if (event.pointer == activePointerId) {
-          onRelease();
-        }
-      },
-      child: child,
+      onPointerDown: _handleDown,
+      onPointerUp: _handleRelease,
+      onPointerCancel: _handleRelease,
+      child: widget.builder(context, _activePointerId != null),
     );
   }
 }

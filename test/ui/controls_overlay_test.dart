@@ -435,5 +435,71 @@ void main() {
         await interactA.up();
       },
     );
+
+    testWidgets(
+      'fast same-frame down+up and down+cancel never lock Chute or other action buttons',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 360));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final game = await _createSpyGame();
+        final hud = HudSnapshot.initial(MetaProgress.initial());
+
+        await tester.pumpWidget(_wrapControls(game: game, hud: hud));
+        await tester.pump();
+
+        // Same-frame fast tap on btn_kick (no pump between down and up).
+        final kickCenter = tester.getCenter(find.byKey(const Key('btn_kick')));
+        final kick1 = await tester.startGesture(kickCenter, pointer: 40);
+        await kick1.up();
+        expect(game.kickPressedCount, 1);
+        expect(game.kickHeldHistory.last, isFalse);
+
+        await tester.pump();
+        final kick2 = await tester.startGesture(kickCenter, pointer: 41);
+        await kick2.up();
+        expect(game.kickPressedCount, 2);
+        expect(game.kickHeldHistory.last, isFalse);
+
+        // Same-frame cancel on btn_kick.
+        final kick3 = await tester.startGesture(kickCenter, pointer: 42);
+        await kick3.cancel();
+        expect(game.kickPressedCount, 3);
+        expect(game.kickHeldHistory.last, isFalse);
+
+        await tester.pump();
+        final kick4 = await tester.startGesture(kickCenter, pointer: 43);
+        await kick4.up();
+        expect(game.kickPressedCount, 4);
+        expect(game.kickHeldHistory.last, isFalse);
+
+        // Same-frame fast taps on btn_dash, btn_special, btn_ki.
+        final dashCenter = tester.getCenter(find.byKey(const Key('btn_dash')));
+        final dash1 = await tester.startGesture(dashCenter, pointer: 44);
+        await dash1.up();
+        await tester.pump();
+        final dash2 = await tester.startGesture(dashCenter, pointer: 45);
+        await dash2.up();
+        expect(game.dashPressedCount, 2);
+
+        final specialCenter = tester.getCenter(
+          find.byKey(const Key('btn_special')),
+        );
+        final special1 = await tester.startGesture(specialCenter, pointer: 46);
+        await special1.up();
+        await tester.pump();
+        final special2 = await tester.startGesture(specialCenter, pointer: 47);
+        await special2.up();
+        expect(game.specialPressedCount, 2);
+
+        final kiCenter = tester.getCenter(find.byKey(const Key('btn_ki')));
+        final ki1 = await tester.startGesture(kiCenter, pointer: 48);
+        await ki1.up();
+        await tester.pump();
+        final ki2 = await tester.startGesture(kiCenter, pointer: 49);
+        await ki2.up();
+        expect(game.kiPressedCount, 2);
+      },
+    );
   });
 }
