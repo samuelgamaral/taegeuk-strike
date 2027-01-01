@@ -4,6 +4,7 @@ import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/extensions.dart';
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult, ValueNotifier;
 
@@ -11,6 +12,8 @@ import '../audio/audio_service.dart';
 import '../core/constants.dart';
 import '../models/belt_and_meta.dart';
 import '../models/boon.dart';
+import '../models/constellation_catalog.dart';
+import '../models/hero_build.dart';
 import '../models/run_state.dart';
 import '../services/storage_service.dart';
 import '../simulation/arena_geometry.dart';
@@ -18,9 +21,11 @@ import '../simulation/combat_engine.dart';
 import '../simulation/enemy_ai.dart';
 import '../simulation/movement_controller.dart';
 import '../simulation/room_director.dart';
+import '../ui/boon_artwork.dart';
 import 'components/arena_renderer.dart';
 import 'components/enemy_component.dart';
 import 'components/fighter_component.dart';
+import 'components/hero_visual_composer.dart';
 import 'components/vfx_components.dart';
 
 /// Top-level overlay state pushed to the Flutter HUD/modal layer.
@@ -114,6 +119,9 @@ class HudSnapshot {
     required this.totalInsignias,
     required this.beltRank,
     required this.totalUpgradeRanks,
+    this.loadout = const HeroLoadout(),
+    this.unlockedNodeCount = 0,
+    this.boonCelebration,
     List<EquippedBoon> boons = const [],
     this.bossName,
     this.bossHp = 0,
@@ -139,42 +147,53 @@ class HudSnapshot {
        pendingBoonOffers = List.unmodifiable(pendingBoonOffers),
        shopItems = List.unmodifiable(shopItems);
 
-  factory HudSnapshot.initial(MetaProgress meta) => HudSnapshot(
-    inDojang: true,
-    hasSavedRun: false,
-    hp: CombatEngine.computeMaxHp(meta: meta, boons: const []),
-    maxHp: CombatEngine.computeMaxHp(meta: meta, boons: const []),
-    shield: 0,
-    revivesLeft: meta.revivesPerRun,
-    dashCharges: meta.baseDashCharges,
-    maxDashCharges: meta.baseDashCharges,
-    dashRechargeProgress: 0.0,
-    kiCharges: meta.maxKiCharges,
-    maxKiCharges: meta.maxKiCharges,
-    kiRechargeProgress: 0.0,
-    specialCooldown: 0.0,
-    specialCooldownDuration: GameConstants.specialCooldown,
-    furyGauge: 0.0,
-    isCounterReady: false,
-    roomIndex: 0,
-    totalRooms: GameConstants.totalRooms,
-    actNumber: 0,
-    biome: Biome.dojang,
-    roomType: RoomType.dojang,
-    roomCleared: true,
-    won: 0,
-    pendingInsignias: 0,
-    totalInsignias: meta.insignias,
-    beltRank: meta.beltRank,
-    totalUpgradeRanks: meta.totalUpgradeRanks,
-    meta: meta,
-    elapsedSeconds: 0.0,
-    enemiesRemaining: 0,
-    isPaused: false,
-    sfxEnabled: meta.sfxEnabled,
-    musicEnabled: meta.musicEnabled,
-    hapticsEnabled: meta.hapticsEnabled,
-  );
+  factory HudSnapshot.initial(MetaProgress meta) {
+    final stats = ConstellationStatsResolver.resolve(meta);
+    final baseHp = CombatEngine.computeMaxHp(
+      meta: meta,
+      boons: const [],
+      buildStats: stats,
+    );
+    return HudSnapshot(
+      inDojang: true,
+      hasSavedRun: false,
+      hp: baseHp,
+      maxHp: baseHp,
+      shield: 0,
+      revivesLeft: stats.revivesPerRun,
+      dashCharges: stats.baseDashCharges,
+      maxDashCharges: stats.baseDashCharges,
+      dashRechargeProgress: 0.0,
+      kiCharges: stats.maxKiCharges,
+      maxKiCharges: stats.maxKiCharges,
+      kiRechargeProgress: 0.0,
+      specialCooldown: 0.0,
+      specialCooldownDuration:
+          GameConstants.specialCooldown * stats.specialCooldownMultiplier,
+      furyGauge: 0.0,
+      isCounterReady: false,
+      roomIndex: 0,
+      totalRooms: GameConstants.totalRooms,
+      actNumber: 0,
+      biome: Biome.dojang,
+      roomType: RoomType.dojang,
+      roomCleared: true,
+      won: 0,
+      pendingInsignias: 0,
+      totalInsignias: meta.insignias,
+      beltRank: meta.beltRank,
+      totalUpgradeRanks: meta.totalUnlockedNodes,
+      loadout: meta.loadout,
+      unlockedNodeCount: meta.totalUnlockedNodes,
+      meta: meta,
+      elapsedSeconds: 0.0,
+      enemiesRemaining: 0,
+      isPaused: false,
+      sfxEnabled: meta.sfxEnabled,
+      musicEnabled: meta.musicEnabled,
+      hapticsEnabled: meta.hapticsEnabled,
+    );
+  }
 
   final bool inDojang;
   final bool hasSavedRun;
@@ -204,6 +223,9 @@ class HudSnapshot {
   final int totalInsignias;
   final BeltRank beltRank;
   final int totalUpgradeRanks;
+  final HeroLoadout loadout;
+  final int unlockedNodeCount;
+  final BoonCelebrationData? boonCelebration;
   final List<EquippedBoon> boons;
   final String? bossName;
   final int bossHp;
@@ -345,6 +367,8 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   double _hudSyncTimer = 0.0;
   double _toastTimer = 0.0;
   String? _toastMessage;
+  BoonCelebrationData? _boonCelebration;
+  double _boonCelebrationTimer = 0.0;
   bool _hitFloorSpikeThisCycle = false;
   int _previousOverlayIndex = GameOverlayState.playing.index;
 
@@ -355,6 +379,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   double _simClock = 0.0;
 
   MetaProgress get meta => _meta;
+  PixelAtlas? get atlas => _atlas;
   RunState? get activeRun => _activeRun;
   ArenaBounds get currentArena => _currentArena;
   bool get inDojang => _inDojang;
@@ -362,6 +387,9 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   List<EnemyInstance> get enemies => List.unmodifiable(_enemies);
   List<BoonOffer> get pendingBoonOffers =>
       List.unmodifiable(_pendingBoonOffers);
+
+  @visibleForTesting
+  void killEnemyForTesting(EnemyInstance enemy) => _handleEnemyKilled(enemy);
 
   @override
   Color backgroundColor() => GameConstants.inkBlack;
@@ -577,15 +605,21 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     _lastRunSummary = null;
     _pendingBoonOffers = const [];
     _pendingScrollFromRoom = false;
-    final maxHp = CombatEngine.computeMaxHp(meta: _meta, boons: const []);
+    final stats = ConstellationStatsResolver.resolve(_meta);
+    final maxHp = CombatEngine.computeMaxHp(
+      meta: _meta,
+      boons: const [],
+      buildStats: stats,
+    );
     final initialRun = RunState(
       roomIndex: 1,
       biome: RoomDirector.biomeForRoom(1),
       roomType: RoomDirector.roomTypeForRoom(1),
       hp: maxHp,
       maxHp: maxHp,
-      shield: 0,
-      revivesLeft: _meta.revivesPerRun,
+      ginsengBonusHp: 0,
+      shield: stats.startingShield,
+      revivesLeft: stats.revivesPerRun,
       furyGauge: 0.0,
       won: 0,
       pendingInsignias: 0,
@@ -601,11 +635,25 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     _emitHudSnapshot();
   }
 
-  /// Restores the saved room-boundary checkpoint from [StorageService].
-  /// Returns `false` if no valid checkpoint exists.
+  /// Restores the saved room-boundary checkpoint from [StorageService],
+  /// safely reconciling HP, revives, and shield against the active build.
   bool continueSavedRun() {
-    final saved = _storage.loadActiveRun();
-    if (saved == null) return false;
+    final rawSaved = _storage.loadActiveRun();
+    if (rawSaved == null) return false;
+
+    final stats = ConstellationStatsResolver.resolve(_meta);
+    final reconciledMaxHp = CombatEngine.computeMaxHp(
+      meta: _meta,
+      boons: rawSaved.boons,
+      ginsengBonusHp: rawSaved.ginsengBonusHp,
+      buildStats: stats,
+    );
+    final saved = rawSaved.copyWith(
+      maxHp: reconciledMaxHp,
+      hp: rawSaved.hp.clamp(1, reconciledMaxHp),
+      revivesLeft: rawSaved.revivesLeft.clamp(0, stats.revivesPerRun),
+      shield: rawSaved.shield.clamp(0, GameConstants.maxTotalShieldCap),
+    );
 
     _isPaused = false;
     _lastRunSummary = null;
@@ -660,21 +708,19 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     _emitHudSnapshot();
   }
 
-  /// Applies the selected Trigram [BoonOffer], preserves non-formula Max HP
-  /// bonuses (e.g. Chá de Ginseng `+25`), clears any pending Boon flag, saves a
-  /// room-boundary checkpoint, and resumes active play.
+  /// Applies the selected Trigram [BoonOffer], computes Max HP using explicit
+  /// [RunState.ginsengBonusHp], fires the `1.6s` celebration banner + dual
+  /// elemental shockwaves, and saves a room-boundary checkpoint.
   void selectBoonOffer(BoonOffer offer) {
     final run = _activeRun;
     if (run == null) return;
 
     final applied = BoonPoolService.applyOffer(run.boons, offer);
-    final bonusMaxHp = max(
-      0,
-      run.maxHp - CombatEngine.computeMaxHp(meta: _meta, boons: run.boons),
+    final nextMaxHp = CombatEngine.computeMaxHp(
+      meta: _meta,
+      boons: applied.boons,
+      ginsengBonusHp: run.ginsengBonusHp,
     );
-    final nextMaxHp =
-        CombatEngine.computeMaxHp(meta: _meta, boons: applied.boons) +
-        bonusMaxHp;
     final maxHpGain = max(0, nextMaxHp - run.maxHp);
     final nextHp = (run.hp + maxHpGain).clamp(0, nextMaxHp);
 
@@ -694,10 +740,24 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
 
     audio.playSfx(GameSfx.boonPick);
     audio.triggerHaptic(HapticKind.medium);
-    _showToast(
-      offer.kind == BoonOfferKind.goldFallback
-          ? '+${offer.bonusWon} Won!'
-          : offer.definition?.name ?? 'Bênção adquirida!',
+    final isGold = offer.kind == BoonOfferKind.goldFallback;
+    final def = offer.definition;
+    final accent = isGold
+        ? GameConstants.imperialGold
+        : (def?.trigram.color ?? GameConstants.imperialGold);
+    final subtitle = isGold
+        ? '+${offer.bonusWon} WON'
+        : '${offer.kind == BoonOfferKind.replaceSlot ? 'TROCADO' : 'ADQUIRIDO'} · NV.${offer.level} · ${(offer.rarity ?? BoonRarity.common).displayName.toUpperCase()}';
+    _triggerBoonCelebration(
+      BoonCelebrationData(
+        boonId: offer.boonId,
+        isGold: isGold,
+        title: isGold ? '+${offer.bonusWon} Won!' : (def?.name ?? 'Bênção'),
+        subtitle: subtitle,
+        accentColor: accent,
+        rarity: offer.rarity,
+        level: offer.level,
+      ),
     );
     _clearPendingInputs();
     overlayNotifier.value = GameOverlayState.playing;
@@ -711,13 +771,17 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     if (run == null) return;
 
     var upgraded = false;
+    var nextLevel = 1;
+    var rarity = BoonRarity.common;
     final nextBoons = <EquippedBoon>[];
     for (final boon in run.boons) {
       if (!upgraded &&
           boon.id == boonId &&
           boon.level < GameConstants.maxBoonLevel) {
         upgraded = true;
-        nextBoons.add(boon.copyWith(level: boon.level + 1));
+        nextLevel = boon.level + 1;
+        rarity = boon.rarity;
+        nextBoons.add(boon.copyWith(level: nextLevel));
       } else {
         nextBoons.add(boon);
       }
@@ -737,16 +801,52 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
 
     audio.playSfx(GameSfx.boonPick);
     audio.triggerHaptic(HapticKind.medium);
-    _showToast('${BoonCatalog.byId(boonId).name} evoluído!');
+    final def = BoonCatalog.byId(boonId);
+    _triggerBoonCelebration(
+      BoonCelebrationData(
+        boonId: boonId,
+        title: def.name,
+        subtitle: 'EVOLUÍDO · NV.$nextLevel',
+        accentColor: def.trigram.color,
+        rarity: rarity,
+        level: nextLevel,
+      ),
+    );
     _clearPendingInputs();
     overlayNotifier.value = GameOverlayState.playing;
     _isPaused = false;
     _emitHudSnapshot();
   }
 
+  void _triggerBoonCelebration(BoonCelebrationData data) {
+    _boonCelebration = data;
+    _boonCelebrationTimer = 1.6;
+    _spawnExpandingRing(
+      _movement.position,
+      8.0,
+      58.0,
+      data.accentColor,
+      strokeWidth: 3.0,
+    );
+    _spawnExpandingRing(
+      _movement.position,
+      4.0,
+      38.0,
+      GameConstants.imperialGold,
+      strokeWidth: 2.0,
+    );
+    _spawnBurst(
+      _movement.position + Vector2(0, -10),
+      count: 16,
+      color: data.accentColor,
+      speed: 110.0,
+      life: 0.45,
+    );
+  }
+
   /// Purchases a Tea House or Sanctuary merchant item priced in *Won*.
   /// Synchronizes Insignia payouts with [RoomDirector.generateShopStock]
-  /// (`+18` for rooms `>= 7`, `+12` for earlier rooms).
+  /// (`+40` for rooms `>= 7`, `+25` for earlier rooms).
   bool buyShopItem(ShopItem item) {
     final run = _activeRun;
     if (run == null) return false;
@@ -766,6 +866,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     var nextWon = run.won - current.priceWon;
     var nextHp = run.hp;
     var nextMaxHp = run.maxHp;
+    var nextGinsengBonusHp = run.ginsengBonusHp;
     Trigram? openTrigram;
     var openScroll = false;
 
@@ -775,6 +876,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         nextHp = (nextHp + heal).clamp(0, nextMaxHp);
         _showToast('Chá de Cura: +$heal Vida');
       case ShopItemKind.ginsengTea:
+        nextGinsengBonusHp += 25;
         nextMaxHp += 25;
         nextHp = (nextHp + 25).clamp(0, nextMaxHp);
         _showToast('Chá de Ginseng: +25 Vida Máx.');
@@ -784,7 +886,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         openTrigram = current.trigram ?? Trigram.geon;
       case ShopItemKind.insignia:
         // Must match RoomDirector.generateShopStock description exactly.
-        final insigniaGain = run.roomIndex >= 7 ? 18 : 12;
+        final insigniaGain = run.roomIndex >= 7 ? 40 : 25;
         _meta = _meta.copyWith(insignias: _meta.insignias + insigniaGain);
         _storage.saveMeta(_meta);
         _showToast('+$insigniaGain Insígnias permanentes!');
@@ -794,6 +896,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       won: nextWon,
       hp: nextHp,
       maxHp: nextMaxHp,
+      ginsengBonusHp: nextGinsengBonusHp,
       shopItems: nextShop,
       pendingBoonTrigram: openTrigram,
       pendingScrollUpgrade: openScroll,
@@ -817,21 +920,58 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     return true;
   }
 
-  /// Buys a permanent Altar upgrade track, promotes [BeltRank] automatically,
-  /// updates the live fighter belt color & caps, and saves to disk.
-  bool buyAltarUpgrade(AltarUpgradeId id) {
-    if (!_meta.canBuy(id)) return false;
-    final previousBelt = _meta.beltRank;
-    _meta = _meta.buyUpgrade(id);
-    _storage.saveMeta(_meta);
+  /// Unlocks a single adjacent node inside the 1,000-node Constellation tree.
+  bool unlockConstellationNode(int nodeId) {
+    final prevBelt = _meta.beltRank;
+    final next = _meta.unlockNode(nodeId);
+    if (next.unlockedNodeIds.length == _meta.unlockedNodeIds.length) {
+      return false;
+    }
+    _applyMetaAndPersist(next, prevBelt: prevBelt);
+    return true;
+  }
 
+  /// Unlocks the shortest BFS path to [targetNodeId] in one atomic transaction.
+  bool unlockConstellationPath(int targetNodeId) {
+    final prevBelt = _meta.beltRank;
+    final next = _meta.unlockPath(targetNodeId);
+    if (next.unlockedNodeIds.length == _meta.unlockedNodeIds.length) {
+      return false;
+    }
+    _applyMetaAndPersist(next, prevBelt: prevBelt);
+    return true;
+  }
+
+  /// Refunds 100% of spent Insignias and resets the loadout to Aprendiz do Dojang.
+  void respecConstellation() {
+    final prevBelt = _meta.beltRank;
+    final next = _meta.respecTree();
+    _applyMetaAndPersist(next, prevBelt: prevBelt);
+    _showToast('Constelação resetada! 100% reembolsado.');
+  }
+
+  /// Equips an unlocked martial class onto the hero's layered loadout.
+  void equipHeroClass(HeroClassId classId) {
+    final next = _meta.equipClass(classId);
+    if (next.loadout.activeClassId == _meta.loadout.activeClassId) return;
+    _applyMetaAndPersist(next);
+  }
+
+  /// Equips or unequips (`null`) an unlocked visual/equipment relic on [slot].
+  void equipHeroRelic(GearSlot slot, String? relicId) {
+    final next = _meta.equipRelic(slot, relicId);
+    _applyMetaAndPersist(next);
+  }
+
+  void _applyMetaAndPersist(MetaProgress next, {BeltRank? prevBelt}) {
+    _meta = next;
+    _storage.saveMeta(_meta);
     final boons = _activeRun?.boons ?? const <EquippedBoon>[];
     _movement.applyLoadout(meta: _meta, boons: boons);
     _dojangHp = CombatEngine.computeMaxHp(meta: _meta, boons: const []);
     audio.playSfx(GameSfx.boonPick);
     audio.triggerHaptic(HapticKind.medium);
-
-    if (_meta.beltRank != previousBelt) {
+    if (prevBelt != null && _meta.beltRank != prevBelt) {
       _showToast('Promoção! ${_meta.beltRank.displayName}');
       _spawnExpandingRing(
         _movement.position,
@@ -839,11 +979,15 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         56.0,
         _meta.beltRank.beltColor,
       );
-    } else {
-      _showToast('${id.title} Nv. ${_meta.levelOf(id)}');
     }
-
     _emitHudSnapshot();
+  }
+
+  /// Legacy v1 Altar shim kept only during transition.
+  bool buyAltarUpgrade(AltarUpgradeId id) {
+    if (!_meta.canBuy(id)) return false;
+    final prevBelt = _meta.beltRank;
+    _applyMetaAndPersist(_meta.buyUpgrade(id), prevBelt: prevBelt);
     return true;
   }
 
@@ -1023,6 +1167,9 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     if (step.attackSwing != null) {
       _handleAttackSwing(step.attackSwing!, boons);
     }
+    if (step.secondaryWindSwing != null) {
+      _handleAttackSwing(step.secondaryWindSwing!, boons, isSecondaryWind: true);
+    }
     if (step.kiCast != null) {
       _handleKiCast(step.kiCast!);
     }
@@ -1070,6 +1217,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       allTargets: List<CombatTarget>.from(_enemies),
       boons: boons,
       currentShield: _currentShield,
+      meta: _meta,
     );
     _setCurrentShield(dashRes.newShield);
     _hazards.addAll(dashRes.spawnedHazards);
@@ -1112,38 +1260,51 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     }
   }
 
-  void _handleAttackSwing(AttackSwingEvent swing, List<EquippedBoon> boons) {
+  void _handleAttackSwing(
+    AttackSwingEvent swing,
+    List<EquippedBoon> boons, {
+    bool isSecondaryWind = false,
+  }) {
     final isSpecial = swing.action == FighterAction.special;
     final isHeavy =
-        swing.action == FighterAction.kick3 ||
-        swing.action == FighterAction.dashKick ||
-        isSpecial ||
-        swing.action == FighterAction.fury;
+        !isSecondaryWind &&
+        (swing.action == FighterAction.kick3 ||
+            swing.action == FighterAction.dashKick ||
+            isSpecial ||
+            swing.action == FighterAction.fury);
 
-    if (isSpecial) {
-      audio.playSfx(GameSfx.specialTornado);
-    } else if (swing.action != FighterAction.fury) {
-      audio.playSfx(isHeavy ? GameSfx.kickHeavy : GameSfx.kickLight);
+    if (!isSecondaryWind) {
+      if (isSpecial) {
+        audio.playSfx(GameSfx.specialTornado);
+      } else if (swing.action != FighterAction.fury) {
+        audio.playSfx(isHeavy ? GameSfx.kickHeavy : GameSfx.kickLight);
+      }
     }
 
-    final slashColor = switch (swing.action) {
-      FighterAction.special =>
-        boons.any((b) => b.id == BoonId.tornadoSolar)
-            ? const Color(0xFFFF6B1A)
-            : GameConstants.imperialGold,
-      FighterAction.fury =>
-        (CombatEngine.dominantTrigram(boons)?.color ??
-            GameConstants.imperialGold),
-      FighterAction.kick3 => GameConstants.taegeukCrimson,
-      _ =>
-        boons.any((b) => b.id == BoonId.chamaDoDragao)
-            ? const Color(0xFFFF6B1A)
-            : boons.any((b) => b.id == BoonId.mareGelida)
-            ? const Color(0xFF6CD4FF)
-            : boons.any((b) => b.id == BoonId.chuteRelampago)
-            ? GameConstants.imperialGold
-            : GameConstants.taegeukCrimson,
-    };
+    final weaponStyle = HeroVisualComposer.slashStyleFor(_meta.loadout);
+    final hasElementalKick =
+        boons.any((b) => b.id == BoonId.chamaDoDragao) ||
+        boons.any((b) => b.id == BoonId.mareGelida) ||
+        boons.any((b) => b.id == BoonId.chuteRelampago);
+    final slashColor = isSecondaryWind
+        ? const Color(0xFFFFD8A8)
+        : switch (swing.action) {
+            FighterAction.special =>
+              boons.any((b) => b.id == BoonId.tornadoSolar)
+                  ? const Color(0xFFFF6B1A)
+                  : weaponStyle.primaryColor,
+            FighterAction.fury =>
+              (CombatEngine.dominantTrigram(boons)?.color ??
+                  GameConstants.imperialGold),
+            _ =>
+              hasElementalKick
+                  ? (boons.any((b) => b.id == BoonId.chamaDoDragao)
+                        ? const Color(0xFFFF6B1A)
+                        : boons.any((b) => b.id == BoonId.mareGelida)
+                        ? const Color(0xFF6CD4FF)
+                        : GameConstants.imperialGold)
+                  : weaponStyle.primaryColor,
+          };
 
     final effectiveRange = CombatEngine.effectiveSwingRange(
       swing: swing,
@@ -1154,9 +1315,14 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         origin: swing.origin,
         angle: atan2(swing.direction.y, swing.direction.x),
         arcRadians: swing.arcRadians,
-        radius: effectiveRange * 0.88,
+        radius: effectiveRange * (isSecondaryWind ? 0.96 : 0.88),
         color: slashColor,
-        maxLife: isSpecial ? 0.24 : 0.15,
+        secondaryColor: isSecondaryWind
+            ? GameConstants.dobokWhite
+            : weaponStyle.secondaryColor,
+        strokeWidth: isSecondaryWind ? 2.0 : weaponStyle.strokeWidth,
+        isCrescent: isSecondaryWind || weaponStyle.isCrescent,
+        maxLife: isSpecial ? 0.24 : (isSecondaryWind ? 0.19 : 0.15),
       ),
     );
     if (swing.action == FighterAction.fury) {
@@ -1186,9 +1352,9 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       );
     }
 
-    // Ruling from Task 4: when resolving a single multi-target Special swing,
-    // pass `triggerSpecialAoE: isFirstHit` while keeping full `allTargets` so
-    // `tornadoSolar` fires once and `espiritoArdente` triggers on every kill.
+    // When resolving a multi-target Special swing, pass `triggerSpecialAoE: isFirstHit`
+    // while keeping full `allTargets` so `tornadoSolar` fires once and `espiritoArdente`
+    // still triggers on kills 2..N.
     final allTargets = List<CombatTarget>.from(_enemies);
     var isFirstSpecialHit = true;
     var connectedAny = false;
@@ -1284,7 +1450,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         life: 0.25,
       );
 
-      if (swing.action != FighterAction.fury) {
+      if (!isSecondaryWind && swing.action != FighterAction.fury) {
         _movement.addFury(isHeavy ? 8.0 : 4.5);
       }
 
@@ -1292,6 +1458,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         final other = _findEnemyById(chain.targetId);
         if (other == null) continue;
         if (result.triggeredEffects.contains('chuteRelampago') ||
+            result.triggeredEffects.contains('lutadorTrovaoArc') ||
             result.triggeredEffects.contains('fury_geon')) {
           _bolts.add(
             LightningBoltVfx(
@@ -1318,7 +1485,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       }
     }
 
-    if (connectedAny) {
+    if (connectedAny && !isSecondaryWind) {
       if (wallSlammedAny) {
         audio.playSfx(GameSfx.wallSlam);
       }
@@ -1341,10 +1508,12 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
   void _handleKiCast(KiCastEvent cast) {
     audio.playSfx(GameSfx.kiCast);
     audio.triggerHaptic(HapticKind.light);
+    final stats = ConstellationStatsResolver.resolve(_meta);
     _kiProjectiles.add(
       KiProjectile(
         position: cast.origin,
         velocity: cast.direction * _kiProjectileSpeed,
+        remainingPierces: stats.hasKiPierce ? 1 : 0,
       ),
     );
   }
@@ -1406,12 +1575,14 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
           continue;
         }
         proj.hitIds.add(enemy.id);
+        final isFirstHit = proj.hitIds.length == 1;
         final hit = _combat.resolveKiHit(
           target: enemy,
           allTargets: targets,
           meta: _meta,
           boons: boons,
           rng: _rng,
+          triggerBoonAoE: isFirstHit,
         );
         enemy.hitFlashTimer = 0.12;
         if (enemy.isDummy) {
@@ -1450,8 +1621,12 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         if (enemy.isDead) {
           _handleEnemyKilled(enemy);
         }
-        consumed = true;
-        break;
+        if (proj.remainingPierces > 0) {
+          proj.remainingPierces--;
+        } else {
+          consumed = true;
+          break;
+        }
       }
       if (consumed) {
         _kiProjectiles.removeAt(i);
@@ -1629,6 +1804,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       rawDamage: rawDamage,
       currentShield: run.shield,
       boons: boons,
+      meta: _meta,
     );
     final nextShield = max(0, run.shield - taken.shieldAbsorbed);
     final nextHp = max(0, run.hp - taken.hpDamage);
@@ -1697,7 +1873,9 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     final run = _activeRun;
     if (run != null) {
       final wonDrop = enemy.isBoss ? 45 : (enemy.isSummon ? 4 : 10);
-      final insigniaDrop = enemy.isBoss ? 14 : (enemy.isSummon ? 0 : 2);
+      final insigniaDrop = enemy.isBoss
+          ? (run.roomType == RoomType.finalBoss ? 45 : 20)
+          : (enemy.isElite ? 5 : (enemy.isSummon ? 0 : 2));
       _activeRun = run.copyWith(
         won: run.won + wonDrop,
         pendingInsignias: run.pendingInsignias + insigniaDrop,
@@ -1776,6 +1954,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
 
     var nextHp = run.hp;
     var nextMaxHp = run.maxHp;
+    var nextGinsengBonusHp = run.ginsengBonusHp;
     var nextWon = run.won;
     var nextInsignias = run.pendingInsignias;
     Trigram? pendingTrigram;
@@ -1786,6 +1965,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         pendingTrigram = door.trigram ?? Trigram.geon;
       case DoorRewardType.ginsengTea:
         final ginsengGain = door.bonusAmount > 0 ? door.bonusAmount : 25;
+        nextGinsengBonusHp += ginsengGain;
         nextMaxHp += ginsengGain;
         nextHp = (nextHp + ginsengGain).clamp(0, nextMaxHp);
         _showToast('Chá de Ginseng: +$ginsengGain Vida Máx.');
@@ -1821,7 +2001,10 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       roomType: nextType,
       hp: nextHp,
       maxHp: nextMaxHp,
-      shield: 0,
+      ginsengBonusHp: nextGinsengBonusHp,
+      shield: isPeaceful
+          ? 0
+          : ConstellationStatsResolver.resolve(_meta).startingShield,
       won: nextWon,
       pendingInsignias: nextInsignias,
       nextDoors: nextDoors,
@@ -1902,9 +2085,10 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
         ? GameConstants.totalRooms
         : max(0, run.roomIndex - 1);
     final rawInsignias =
-        run.pendingInsignias + (victory ? 60 : 0) + roomsCleared * 5;
-    final earned = (rawInsignias * (1.0 + _meta.beltRank.insigniaBonus))
-        .round();
+        run.pendingInsignias + (victory ? 100 : 0) + roomsCleared * 6;
+    final earned =
+        (rawInsignias * (1.0 + ConstellationStatsResolver.resolve(_meta).insigniaBonus))
+            .round();
 
     final newBestRoom = run.roomIndex > _meta.bestRoom;
     final newBestTime =
@@ -1997,12 +2181,12 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     final center = _currentArena.center;
     _attachStation(
       zone: DojangZone.altar,
-      label: 'Altar de Faixas',
+      label: 'Abrir Árvore',
       prop: YSorterPropComponent(
         kind: ArenaPropKind.altarBelts,
         position: center + Vector2(-128, -28),
         atlas: _atlas,
-        microLabel: 'Altar',
+        microLabel: 'Árvore',
       ),
     );
     _attachProp(
@@ -2190,6 +2374,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       atlas: _atlas,
       getBeltRank: () => _meta.beltRank,
       getShield: () => _currentShield,
+      getLoadout: () => _meta.loadout,
     );
     final vfx = VfxAndProjectileRenderer(
       atlas: _atlas,
@@ -2381,6 +2566,13 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
     if (_toastTimer > 0.0) {
       _toastTimer = max(0.0, _toastTimer - dt);
       if (_toastTimer == 0.0) _toastMessage = null;
+    }
+    if (_boonCelebrationTimer > 0.0) {
+      _boonCelebrationTimer = max(0.0, _boonCelebrationTimer - dt);
+      if (_boonCelebrationTimer == 0.0) {
+        _boonCelebration = null;
+        _emitHudSnapshot();
+      }
     }
 
     for (var i = _floatingTexts.length - 1; i >= 0; i--) {
@@ -2669,6 +2861,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       }
     }
 
+    final buildStats = ConstellationStatsResolver.resolve(_meta);
     final enemiesRemaining = _enemies
         .where((e) => !e.isDummy && !e.isDead)
         .length;
@@ -2681,7 +2874,7 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       maxHp:
           run?.maxHp ?? CombatEngine.computeMaxHp(meta: _meta, boons: const []),
       shield: run?.shield ?? _dojangShield,
-      revivesLeft: run?.revivesLeft ?? _meta.revivesPerRun,
+      revivesLeft: run?.revivesLeft ?? buildStats.revivesPerRun,
       dashCharges: _movement.dashCharges,
       maxDashCharges: _movement.maxDashCharges,
       dashRechargeProgress: _movement.dashRechargeProgress,
@@ -2689,7 +2882,8 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       maxKiCharges: _movement.maxKiCharges,
       kiRechargeProgress: _movement.kiRechargeProgress,
       specialCooldown: _movement.specialCooldown,
-      specialCooldownDuration: GameConstants.specialCooldown,
+      specialCooldownDuration:
+          GameConstants.specialCooldown * buildStats.specialCooldownMultiplier,
       furyGauge: _movement.furyGauge,
       isCounterReady: _movement.isPerfectDodgeCounterReady,
       roomIndex: run?.roomIndex ?? 0,
@@ -2702,7 +2896,10 @@ class TaegeukGame extends FlameGame with KeyboardEvents {
       pendingInsignias: run?.pendingInsignias ?? 0,
       totalInsignias: _meta.insignias,
       beltRank: _meta.beltRank,
-      totalUpgradeRanks: _meta.totalUpgradeRanks,
+      totalUpgradeRanks: _meta.totalUnlockedNodes,
+      loadout: _meta.loadout,
+      unlockedNodeCount: _meta.totalUnlockedNodes,
+      boonCelebration: _boonCelebration,
       boons: run?.boons ?? const [],
       bossName: boss?.type.displayName,
       bossHp: boss?.hp ?? 0,

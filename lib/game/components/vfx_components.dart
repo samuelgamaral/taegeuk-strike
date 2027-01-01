@@ -17,6 +17,7 @@ class KiProjectile {
     required Vector2 velocity,
     this.radius = 8.0,
     this.life = 1.6,
+    this.remainingPierces = 0,
   }) : position = position.clone(),
        velocity = velocity.clone();
 
@@ -24,6 +25,7 @@ class KiProjectile {
   Vector2 velocity;
   final double radius;
   double life;
+  int remainingPierces;
   final Set<String> hitIds = {};
 }
 
@@ -90,7 +92,7 @@ class BurstParticle {
   bool get isExpired => age >= maxLife;
 }
 
-/// Crescent kick / special / fury arc VFX synchronized with melee swings.
+/// Crescent kick / special / fury / weapon arc VFX synchronized with melee swings.
 class SlashArcVfx {
   SlashArcVfx({
     required Vector2 origin,
@@ -98,6 +100,9 @@ class SlashArcVfx {
     required this.arcRadians,
     required this.radius,
     required this.color,
+    this.secondaryColor,
+    this.strokeWidth = 3.0,
+    this.isCrescent = false,
     this.maxLife = 0.16,
   }) : origin = origin.clone();
 
@@ -106,6 +111,9 @@ class SlashArcVfx {
   final double arcRadians;
   final double radius;
   final Color color;
+  final Color? secondaryColor;
+  final double strokeWidth;
+  final bool isCrescent;
   final double maxLife;
   double age = 0.0;
 
@@ -242,7 +250,7 @@ class VfxAndProjectileRenderer extends Component {
       );
     }
 
-    // 2. Melee crescent slash arcs.
+    // 2. Melee crescent / weapon slash arcs.
     for (final slash in getSlashes()) {
       final t = (slash.age / slash.maxLife).clamp(0.0, 1.0);
       final rect = Rect.fromCenter(
@@ -250,6 +258,7 @@ class VfxAndProjectileRenderer extends Component {
         width: slash.radius * 2.0,
         height: slash.radius * 1.8,
       );
+      final outerWidth = slash.strokeWidth * (slash.isCrescent ? 2.2 : 1.9);
       canvas.drawArc(
         rect,
         slash.angle - slash.arcRadians * 0.5,
@@ -258,18 +267,19 @@ class VfxAndProjectileRenderer extends Component {
         Paint()
           ..color = slash.color.withValues(alpha: (1.0 - t) * 0.90)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = max(1.5, 6.0 * (1.0 - t))
+          ..strokeWidth = max(1.5, outerWidth * (1.0 - t))
           ..strokeCap = StrokeCap.round,
       );
       canvas.drawArc(
-        rect.deflate(3.0),
+        rect.deflate(slash.isCrescent ? 4.0 : 3.0),
         slash.angle - slash.arcRadians * 0.42,
         slash.arcRadians * 0.84,
         false,
         Paint()
-          ..color = GameConstants.dobokWhite.withValues(alpha: (1.0 - t) * 0.78)
+          ..color = (slash.secondaryColor ?? GameConstants.dobokWhite)
+              .withValues(alpha: (1.0 - t) * 0.82)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = max(1.0, 2.5 * (1.0 - t)),
+          ..strokeWidth = max(1.0, (slash.strokeWidth * 0.85) * (1.0 - t)),
       );
     }
 

@@ -10,9 +10,13 @@ import 'package:taegeuk_strike/game/components/arena_renderer.dart';
 import 'package:taegeuk_strike/game/taegeuk_game.dart';
 import 'package:taegeuk_strike/models/belt_and_meta.dart';
 import 'package:taegeuk_strike/models/boon.dart';
+import 'package:taegeuk_strike/models/constellation_catalog.dart';
+import 'package:taegeuk_strike/models/constellation_tree.dart';
 import 'package:taegeuk_strike/models/run_state.dart';
 import 'package:taegeuk_strike/services/storage_service.dart';
 import 'package:taegeuk_strike/simulation/arena_geometry.dart';
+import 'package:taegeuk_strike/simulation/combat_engine.dart';
+import 'package:taegeuk_strike/simulation/enemy_ai.dart';
 import 'package:taegeuk_strike/simulation/room_director.dart';
 
 void main() {
@@ -191,29 +195,50 @@ void main() {
       }
     });
 
-    test('buyAltarUpgrade spends insignias, promotes belt rank, and updates storage', () async {
+    test('unlockConstellationNode, unlockConstellationPath, equipHeroClass, equipHeroRelic, and respecConstellation persist to storage', () async {
+      final tree = ConstellationTree.instance;
+      final classNodeId = tree.classNodeId(HeroClassId.mestreTaegeuk)!;
+      final relic = ConstellationCatalog.relics.firstWhere(
+        (r) => r.slot == GearSlot.headgear,
+      );
+      final relicNodeId = tree.relicNodeId(relic.id)!;
+
       final storage = await createStorage();
-      await storage.saveMeta(MetaProgress(insignias: 60));
+      await storage.saveMeta(
+        MetaProgress(insignias: 500, unlockedNodeIds: {0, relicNodeId}),
+      );
 
       final game = TaegeukGame(storage: storage, testMode: true, seed: 5);
       await game.onLoad();
-      expect(game.meta.beltRank, BeltRank.white);
+      expect(game.meta.totalUnlockedNodes, 1);
 
-      final bought = game.buyAltarUpgrade(AltarUpgradeId.passoDuplo);
+      expect(game.unlockConstellationNode(1), isTrue);
+      expect(game.unlockConstellationPath(classNodeId), isTrue);
+      game.equipHeroClass(HeroClassId.mestreTaegeuk);
+      game.equipHeroRelic(GearSlot.headgear, relic.id);
       await Future<void>.delayed(Duration.zero);
 
-      expect(bought, isTrue);
-      expect(game.meta.insignias, 35);
-      expect(game.meta.beltRank, BeltRank.yellow);
-      expect(storage.loadMeta().beltRank, BeltRank.yellow);
-      expect(game.hudNotifier.value.beltRank, BeltRank.yellow);
-      expect(game.hudNotifier.value.maxDashCharges, 2);
+      expect(game.meta.loadout.activeClassId, HeroClassId.mestreTaegeuk);
+      expect(game.meta.loadout.headgearId, relic.id);
+      expect(game.hudNotifier.value.unlockedNodeCount, game.meta.totalUnlockedNodes);
+      expect(storage.loadMeta().loadout.activeClassId, HeroClassId.mestreTaegeuk);
+      expect(storage.loadMeta().loadout.headgearId, relic.id);
+
+      final totalBeforeRespec =
+          game.meta.insignias + game.meta.spentInsignias(tree: tree);
+      game.respecConstellation();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(game.meta.insignias, totalBeforeRespec);
+      expect(game.meta.totalUnlockedNodes, 0);
+      expect(game.meta.loadout.activeClassId, HeroClassId.aprendiz);
+      expect(game.meta.loadout.headgearId, isNull);
     });
 
     test(
-      'buyShopItem grants +12 Insignias in Room 5 and +18 in Room 8',
+      'buyShopItem grants +25 Insignias in Room 5 and +40 in Room 8',
       () async {
-        for (final (roomIndex, expectedGain) in [(5, 12), (8, 18)]) {
+        for (final (roomIndex, expectedGain) in [(5, 25), (8, 40)]) {
           final stock = RoomDirector.generateShopStock(roomIndex, Random(1));
           final insigniaItem = stock.firstWhere(
             (item) => item.kind == ShopItemKind.insignia,
@@ -284,6 +309,7 @@ void main() {
             roomType: RoomType.combat,
             hp: 125,
             maxHp: 125,
+            ginsengBonusHp: 25,
             revivesLeft: 0,
             seed: 11,
             pendingBoonTrigram: Trigram.gam,
@@ -302,18 +328,26 @@ void main() {
         );
         await Future<void>.delayed(Duration.zero);
 
-        // Base 100 * 1.15 = 115, plus preserved Ginseng +25 = 140.
+        // Base 100 * 1.15 = 115, plus explicit ginsengBonusHp +25 = 140.
         expect(game.activeRun!.maxHp, 140);
         expect(game.activeRun!.hp, 140);
         expect(storage.loadActiveRun()!.maxHp, 140);
         expect(storage.loadActiveRun()!.hp, 140);
+        expect(storage.loadActiveRun()!.ginsengBonusHp, 25);
       },
     );
 
     test('espiritoIndomavel revives twice to 40% HP, lethal hit ends run, and post-defeat onAppPaused does not re-save', () async {
+      final reviveNodes = ConstellationTree.instance.nodes
+          .where((n) => n.statModifiers.revives > 0)
+          .take(2)
+          .map((n) => n.id)
+          .toSet();
+      expect(reviveNodes.length, 2);
+
       final storage = await createStorage();
       await storage.saveMeta(
-        MetaProgress(upgrades: {AltarUpgradeId.espiritoIndomavel: 2}),
+        MetaProgress(unlockedNodeIds: {0, ...reviveNodes}),
       );
 
       final game = TaegeukGame(storage: storage, testMode: true, seed: 15);
@@ -330,7 +364,7 @@ void main() {
       // Drive real enemy attacks until both revives trigger and third lethal hit ends run.
       var sawRevive1 = false;
       var sawRevive2 = false;
-      for (var step = 0; step < 600 && game.activeRun != null; step++) {
+      for (var step = 0; step < 1200 && game.activeRun != null; step++) {
         attacker.position = game.playerPosition + Vector2(12, 0);
         attacker.attackCooldown = 0.0;
         game.update(0.04);
@@ -626,5 +660,172 @@ void main() {
         expect(bossDisplacement, lessThan(regularDisplacement));
       },
     );
+  });
+
+  group('TaegeukGame v2.0 - reconciliation, boonCelebration, and economy v2', () {
+    test('Review Focus #3: continueSavedRun reconciles HP, revivesLeft, shield <= 80, and preserves ginsengBonusHp across respec/class swap', () async {
+      final tree = ConstellationTree.instance;
+      final ironId = tree.classNodeId(HeroClassId.guardiaoFerro)!;
+      final storage = await createStorage();
+      await storage.saveMeta(
+        MetaProgress(
+          insignias: 500,
+          unlockedNodeIds: {0, ironId},
+        ).equipClass(HeroClassId.guardiaoFerro, tree: tree),
+      );
+      await storage.saveActiveRun(
+        RunState(
+          roomIndex: 2,
+          biome: Biome.hanokCourtyard,
+          roomType: RoomType.combat,
+          hp: 150,
+          maxHp: 160, // guardiaoFerro 135 + ginseng 25
+          ginsengBonusHp: 25,
+          shield: 99, // exceeds global cap 80
+          revivesLeft: 2, // exceeds aprendiz 0
+          seed: 91,
+        ),
+      );
+
+      final game = TaegeukGame(storage: storage, testMode: true, seed: 91);
+      await game.onLoad();
+      // Respec back to aprendiz (100 base HP, 0 revives) while a run is saved.
+      game.respecConstellation();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(game.continueSavedRun(), isTrue);
+      final run = game.activeRun!;
+      expect(run.ginsengBonusHp, 25);
+      expect(run.maxHp, 125); // aprendiz 100 + ginseng 25
+      expect(run.hp, 125); // clamped, not exceeding newMaxHp
+      expect(run.revivesLeft, 0); // clamped down to aprendiz 0
+      expect(run.shield, lessThanOrEqualTo(80));
+      expect(run.shield, 80);
+
+      // Re-unlock & switch back to guardiaoFerro and hurt HP: no free heal or free revives!
+      final hurtRun = run.copyWith(hp: 60, revivesLeft: 0, shield: 10);
+      await storage.saveActiveRun(hurtRun);
+      game.enterDojang();
+      expect(game.unlockConstellationPath(ironId), isTrue);
+      game.equipHeroClass(HeroClassId.guardiaoFerro);
+      expect(game.continueSavedRun(), isTrue);
+      final resumed = game.activeRun!;
+      expect(resumed.ginsengBonusHp, 25);
+      final expectedMaxHp = CombatEngine.computeMaxHp(
+        meta: game.meta,
+        boons: resumed.boons,
+        ginsengBonusHp: 25,
+      );
+      expect(resumed.maxHp, expectedMaxHp);
+      expect(resumed.maxHp, greaterThanOrEqualTo(160));
+      expect(resumed.hp, 60); // NO free heal
+      expect(resumed.revivesLeft, 0); // NO free revives
+    });
+
+    test('selectBoonOffer populates hudNotifier.value.boonCelebration and clears after 1.6s', () async {
+      final storage = await createStorage();
+      await storage.saveActiveRun(
+        RunState(
+          roomIndex: 2,
+          biome: Biome.hanokCourtyard,
+          roomType: RoomType.combat,
+          hp: 100,
+          maxHp: 100,
+          revivesLeft: 0,
+          seed: 77,
+          pendingBoonTrigram: Trigram.ri,
+        ),
+      );
+
+      final game = TaegeukGame(storage: storage, testMode: true, seed: 77);
+      await game.onLoad();
+      expect(game.continueSavedRun(), isTrue);
+      expect(game.hudNotifier.value.boonCelebration, isNull);
+
+      game.selectBoonOffer(
+        const BoonOffer.newBoon(
+          boonId: BoonId.chamaDoDragao,
+          rarity: BoonRarity.rare,
+        ),
+      );
+      expect(game.hudNotifier.value.boonCelebration, isNotNull);
+      expect(game.hudNotifier.value.boonCelebration!.title, 'Chama do Dragão');
+
+      // Advance >1.6s in small steps so the celebration banner clears.
+      for (var i = 0; i < 40; i++) {
+        game.update(0.045);
+      }
+      expect(game.hudNotifier.value.boonCelebration, isNull);
+    });
+
+    test('v2 enemy kill insignia drops grant +2 common, +5 elite, +20 miniBoss, +45 finalBoss', () async {
+      Future<int> killDropFor({
+        required int roomIndex,
+        required RoomType roomType,
+        required EnemyType enemyType,
+        bool isElite = false,
+      }) async {
+        final storage = await createStorage();
+        await storage.saveActiveRun(
+          RunState(
+            roomIndex: roomIndex,
+            biome: RoomDirector.biomeForRoom(roomIndex),
+            roomType: roomType,
+            hp: 100,
+            maxHp: 100,
+            revivesLeft: 0,
+            seed: 55,
+          ),
+        );
+        final game = TaegeukGame(storage: storage, testMode: true, seed: 55);
+        await game.onLoad();
+        expect(game.continueSavedRun(), isTrue);
+        final target = game.enemies.first;
+        // Replace target attributes using a one-shot melee hit by killing spawned enemy:
+        game.killEnemyForTesting(
+          EnemyInstance.create(
+            id: 'test_${enemyType.name}_${isElite ? 'e' : 'n'}',
+            type: enemyType,
+            position: target.position,
+            isElite: isElite,
+          ),
+        );
+        return game.activeRun!.pendingInsignias;
+      }
+
+      expect(
+        await killDropFor(
+          roomIndex: 1,
+          roomType: RoomType.combat,
+          enemyType: EnemyType.recrutaSombrio,
+        ),
+        2,
+      );
+      expect(
+        await killDropFor(
+          roomIndex: 6,
+          roomType: RoomType.elite,
+          enemyType: EnemyType.assassinoBambu,
+          isElite: true,
+        ),
+        5,
+      );
+      expect(
+        await killDropFor(
+          roomIndex: 3,
+          roomType: RoomType.miniBoss,
+          enemyType: EnemyType.guardaRealLanca,
+        ),
+        20,
+      );
+      expect(
+        await killDropFor(
+          roomIndex: 9,
+          roomType: RoomType.finalBoss,
+          enemyType: EnemyType.graoMestreBaekho,
+        ),
+        45,
+      );
+    });
   });
 }
